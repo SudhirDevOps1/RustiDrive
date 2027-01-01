@@ -117,7 +117,7 @@ pub fn run() {
             }
             if settings.auto_mount {
                 let h = handle.clone();
-                runtime.spawn(async move {
+                rt_handle.spawn(async move {
                     let _ = tokio::time::sleep(std::time::Duration::from_millis(800)).await;
                     let s = h.state::<AppState>();
                     let store = s.store.read().expect("store").clone();
