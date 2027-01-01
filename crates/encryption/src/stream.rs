@@ -248,14 +248,7 @@ impl<R: AsyncRead + Unpin> DecryptingReader<R> {
         }
         if !self.started {
             let mut hb = [0u8; HEADER_LEN];
-            let mut n = 0;
-            while n < HEADER_LEN {
-                let k = ready!(Pin::new(&mut self.inner).poll_read(cx, &mut hb[n..]))?;
-                if k == 0 {
-                    return Poll::Ready(Err(io::Error::new(io::ErrorKind::UnexpectedEof, "encrypted stream ended before header")));
-                }
-                n += k;
-            }
+            ready!(read_exact_poll(&mut self.inner, cx, &mut hb))?;
             self.header = Header::decode(&hb).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
             self.key = file_key(&self.master, &self.header.file_id);
             self.started = true;
@@ -268,14 +261,7 @@ impl<R: AsyncRead + Unpin> DecryptingReader<R> {
         let plain_len = self.header.chunk_plain_len(idx) as usize;
         let frame_len = NONCE_LEN + plain_len + TAG_LEN;
         let mut frame = vec![0u8; frame_len];
-        let mut n = 0;
-        while n < frame_len {
-            let k = ready!(Pin::new(&mut self.inner).poll_read(cx, &mut frame[n..]))?;
-            if k == 0 {
-                return Poll::Ready(Err(io::Error::new(io::ErrorKind::UnexpectedEof, "encrypted stream truncated")));
-            }
-            n += k;
-        }
+        ready!(read_exact_poll(&mut self.inner, cx, &mut frame))?;
         let plain = decrypt_chunk(&self.key, &self.header.aad(idx), &frame).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e.to_string()))?;
         if plain.len() != plain_len {
             return Poll::Ready(Err(io::Error::new(io::ErrorKind::InvalidData, "chunk length mismatch")));
@@ -300,6 +286,21 @@ impl<R: AsyncRead + Unpin> AsyncRead for DecryptingReader<R> {
         self.plain_off += n;
         Poll::Ready(Ok(()))
     }
+}
+
+/// Poll-based `read_exact`: fills `buf` completely or reports a truncation error.
+fn read_exact_poll<R: AsyncRead + Unpin>(inner: &mut R, cx: &mut Context<'_>, buf: &mut [u8]) -> Poll<io::Result<()>> {
+    let mut filled = 0;
+    while filled < buf.len() {
+        let mut rb = tokio::io::ReadBuf::new(&mut buf[filled..]);
+        ready!(Pin::new(inner).poll_read(cx, &mut rb))?;
+        let got = rb.filled().len();
+        if got == 0 {
+            return Poll::Ready(Err(io::Error::new(io::ErrorKind::UnexpectedEof, "encrypted stream truncated")));
+        }
+        filled += got;
+    }
+    Poll::Ready(Ok(()))
 }
 
 /// Random-access decryption of `[offset, offset+len)` from a seekable ciphertext source.
