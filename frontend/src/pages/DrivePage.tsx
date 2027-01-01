@@ -122,7 +122,9 @@ export function DrivePage() {
     let disposed = false;
     let unlisten: (() => void) | null = null;
     getCurrentWindow()
-      .onDragDropEvent((event: DragDropEvent) => {
+      .onDragDropEvent((ev) => {
+        // Tauri v2 wraps every event: the drag-drop data lives in `ev.payload`.
+        const event: DragDropEvent = ev.payload;
         // Synchronous handler: the upload is started without returning its promise.
         if (event.type === "enter") {
           setOsDrag(true);
