@@ -582,12 +582,12 @@ pub async fn transfers_speed_history(s: State<'_, AppState>) -> CmdResult<Vec<Sp
 
 #[tauri::command]
 pub async fn cache_stats(s: State<'_, AppState>) -> CmdResult<rustidrive_cache_engine::engine::CacheStats> {
-    cache.clear().await.map_err(err)
+    cache.stats().await.map_err(err)
 }
 
 #[tauri::command]
 pub async fn cache_clear(s: State<'_, AppState>) -> CmdResult<u64> {
-    cache.stats().await.map_err(err)
+    cache.clear().await.map_err(err)
 }
 
 #[derive(Serialize)]
