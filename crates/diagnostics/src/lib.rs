@@ -115,7 +115,7 @@ pub fn render_text(r: &DiagnosticReport) -> String {
 mod tests {
     use super::*;
     use rustidrive_metadata_store::SqliteRepository;
-    use rustidrive_storage_engine::MemoryProvider;
+    use rustidrive_storage_engine::memory::MemoryProvider;
 
     #[tokio::test]
     async fn report_redacts_and_renders() {

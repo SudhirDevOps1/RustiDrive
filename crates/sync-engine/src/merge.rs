@@ -77,8 +77,8 @@ pub fn merge(base: Option<&IndexSnapshot>, local: &IndexSnapshot, remote: &Index
         let chosen: Option<IndexEntry> = match (l, r) {
             (Some(l), Some(r)) if ls == rs => Some(l.clone()),
             (Some(l), Some(r)) => {
-                let local_changed = bs.as_ref() != Some(&ls);
-                let remote_changed = bs.as_ref() != Some(&rs);
+                let local_changed = bs.as_deref() != ls.as_deref();
+                let remote_changed = bs.as_deref() != rs.as_deref();
                 match (local_changed, remote_changed) {
                     (false, true) => {
                         if r.deleted {

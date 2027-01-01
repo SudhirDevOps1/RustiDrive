@@ -118,7 +118,7 @@ impl<R: AsyncRead + Unpin> AsyncRead for ThrottledSource<R> {
         if this.limiter.limit().is_some() {
             if let Err(wait) = this.limiter.try_reserve(MAX_GRANT as u64) {
                 this.timer = Some(Box::pin(tokio::time::sleep(wait)));
-                return this.timer.as_mut().unwrap().as_mut().poll(cx);
+                return std::task::Poll::Pending;
             }
         }
         let before = buf.filled().len();

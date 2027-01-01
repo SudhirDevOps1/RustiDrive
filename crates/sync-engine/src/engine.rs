@@ -296,6 +296,7 @@ mod tests {
     use super::*;
     use rustidrive_metadata_store::SqliteRepository;
     use rustidrive_storage_engine::memory::MemoryProvider;
+    use rustidrive_storage_engine::StorageProvider;
 
     struct Ctx {
         repo: Arc<SqliteRepository>,

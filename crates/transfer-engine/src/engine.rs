@@ -364,22 +364,23 @@ impl TransferEngine {
                 return;
             }
             let now = std::time::Instant::now();
-            let mut prog = self.progress.lock().expect("progress");
-            let ids: Vec<String> = prog.keys().cloned().collect();
-            for id in ids {
-                let (done, _) = *prog.get(&id).unwrap_or(&(0, 0));
-                let speed = match last.get(&id) {
-                    Some((prev_done, prev_at)) => {
-                        let dt = now.duration_since(*prev_at).as_secs_f64();
-                        if dt > 0.0 { (done.saturating_sub(*prev_done) as f64 / dt) as u64 } else { 0 }
-                    }
-                    None => 0,
-                };
-                last.insert(id.clone(), (done, now));
-                prog.insert(id.clone(), (done, speed));
-            }
-            let active = !prog.is_empty();
-            drop(prog);
+            let active = {
+                let mut prog = self.progress.lock().expect("progress");
+                let ids: Vec<String> = prog.keys().cloned().collect();
+                for id in ids {
+                    let done = prog.get(&id).map(|e| e.0).unwrap_or(0);
+                    let speed = match last.get(&id) {
+                        Some((prev_done, prev_at)) => {
+                            let dt = now.duration_since(*prev_at).as_secs_f64();
+                            if dt > 0.0 { (done.saturating_sub(*prev_done) as f64 / dt) as u64 } else { 0 }
+                        }
+                        None => 0,
+                    };
+                    last.insert(id.clone(), (done, now));
+                    prog.insert(id.clone(), (done, speed));
+                }
+                !prog.is_empty()
+            };
             if active {
                 let _ = self.emit().await;
             }
