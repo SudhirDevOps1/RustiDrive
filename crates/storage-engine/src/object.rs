@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use base64::Engine;
 use rustidrive_app_core::{RustDriveError, Result};
-use rustidrive_encryption::format::{decrypt_chunk, file_key, FormatError, Header, NONCE_LEN, TAG_LEN};
+use rustidrive_encryption::format::{decrypt_chunk, file_key, Header, NONCE_LEN, TAG_LEN};
 use rustidrive_encryption::{DecryptingReader, EncryptingReader, MasterKey};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 

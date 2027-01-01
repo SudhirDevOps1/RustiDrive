@@ -41,7 +41,7 @@ UsePreviousAppDir=yes
 VersionInfoVersion={#FallbackVersion}.0
 VersionInfoCompany={#AppPublisher}
 VersionInfoProductName={#AppName}
-VersionInfoProductVersion={#FallbackVersion}"
+VersionInfoProductVersion={#FallbackVersion}
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
