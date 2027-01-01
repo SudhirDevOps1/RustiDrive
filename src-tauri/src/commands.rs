@@ -582,11 +582,13 @@ pub async fn transfers_speed_history(s: State<'_, AppState>) -> CmdResult<Vec<Sp
 
 #[tauri::command]
 pub async fn cache_stats(s: State<'_, AppState>) -> CmdResult<rustidrive_cache_engine::engine::CacheStats> {
+    let cache = s.cache.read().expect("cache").clone();
     cache.stats().await.map_err(err)
 }
 
 #[tauri::command]
 pub async fn cache_clear(s: State<'_, AppState>) -> CmdResult<u64> {
+    let cache = s.cache.read().expect("cache").clone();
     cache.clear().await.map_err(err)
 }
 
@@ -598,6 +600,7 @@ pub struct CacheVerify {
 
 #[tauri::command]
 pub async fn cache_verify(s: State<'_, AppState>) -> CmdResult<CacheVerify> {
+    let cache = s.cache.read().expect("cache").clone();
     let corrupt = cache.verify().await.map_err(err)?;
     Ok(CacheVerify { ok: corrupt.is_empty(), corrupt })
 }
