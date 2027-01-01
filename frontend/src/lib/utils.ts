@@ -17,8 +17,8 @@ import {
 } from "lucide-react";
 import type { ThemeMode } from "./types";
 
-export function cn(...parts: Array<string | false | null | undefined>): string {
-  return parts.filter(Boolean).join(" ");
+export function cn(...parts: Array<string | number | false | null | undefined>): string {
+  return parts.filter((p) => p !== false && p !== null && p !== undefined && p !== "").join(" ");
 }
 
 export function errMsg(e: unknown): string {

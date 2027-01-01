@@ -6,7 +6,7 @@ export function Input({ icon, trailing, className, ...rest }: InputHTMLAttribute
   return (
     <div className={cn("relative", className)}>
       {icon && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">{icon}</span>}
-      <input className={cn("input-base", icon && "pl-9", trailing && "pr-16")} {...rest} />
+      <input className={cn("input-base", !!icon && "pl-9", !!trailing && "pr-16")} {...rest} />
       {trailing && <span className="absolute right-2 top-1/2 -translate-y-1/2">{trailing}</span>}
     </div>
   );

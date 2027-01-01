@@ -123,12 +123,14 @@ export function DrivePage() {
     let unlisten: (() => void) | null = null;
     getCurrentWindow()
       .onDragDropEvent((event: DragDropEvent) => {
-        const p = event.payload;
-        if (p.type === "enter") setOsDrag(true);
-        else if (p.type === "leave") setOsDrag(false);
-        else if (p.type === "drop") {
+        // Synchronous handler: the upload is started without returning its promise.
+        if (event.type === "enter") {
+          setOsDrag(true);
+        } else if (event.type === "leave") {
           setOsDrag(false);
-          if (p.paths.length > 0) void enqueueUpload(p.paths, pathRef.current, false);
+        } else if (event.type === "drop") {
+          setOsDrag(false);
+          if (event.paths.length > 0) void enqueueUpload(event.paths, pathRef.current, false);
         }
       })
       .then((fn: () => void) => {
@@ -194,7 +196,7 @@ export function DrivePage() {
     if (!clipboard || clipboard.paths.length === 0) return;
     const { paths, mode } = clipboard;
     const op = mode === "cut" ? ipc.driveMove(paths, destDir) : ipc.driveCopy(paths, destDir);
-    void run(`${pluralFn(paths.length, "item")} ${mode === "cut" ? "moved" : "copied"} to ${destDir === "/" ? "My Drive" : destDir}`, op).then((ok) => {
+    void run(`${pluralFn(paths.length, "item")} ${mode === "cut" ? "moved" : "copied"} to ${destDir === "/" ? "My Drive" : destDir}`, () => op).then((ok) => {
       if (ok && mode === "cut") setClipboard(null);
     });
   };

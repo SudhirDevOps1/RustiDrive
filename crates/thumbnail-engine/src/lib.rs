@@ -23,7 +23,11 @@ pub fn is_previewable(name: &str) -> bool {
 pub fn make_thumbnail(bytes: &[u8], edge: u32) -> Result<Vec<u8>> {
     let reader = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(map_err)?;
     let mut reader = reader;
-    reader.limits(Limits { max_image_width: Some(MAX_DIMENSION), max_image_height: Some(MAX_DIMENSION), max_alloc: Some(MAX_ALLOC_BYTES) });
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(MAX_DIMENSION);
+    limits.max_image_height = Some(MAX_DIMENSION);
+    limits.max_alloc = Some(MAX_ALLOC_BYTES);
+    reader.limits(limits);
     let img = reader.decode().map_err(map_err)?;
     if img.width() == 0 || img.height() == 0 {
         return Err(RustDriveError::InvalidArgument("empty image".into()));

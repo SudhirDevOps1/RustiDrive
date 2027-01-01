@@ -7,6 +7,7 @@
 
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
+use base64::Engine as _;
 use hmac::{Hmac, Mac};
 use unicode_normalization::UnicodeNormalization;
 use rand::RngCore;
@@ -83,7 +84,7 @@ impl NameKey {
     /// Reveals only whether two names are equal, never the name itself.
     pub fn blind_index(&self, plain_name: &str) -> String {
         let normalized: String = plain_name.nfc().flat_map(|c| c.to_lowercase()).collect();
-        let mut mac = Hmac::<Sha256>::new_from_slice(&self.blind).expect("hmac accepts any key length");
+        let mut mac = <Hmac::<Sha256> as Mac>::new_from_slice(&self.blind).expect("hmac accepts any key length");
         mac.update(b"rustidrive/name-blind/v1");
         mac.update(normalized.as_bytes());
         hex::encode(mac.finalize().into_bytes())

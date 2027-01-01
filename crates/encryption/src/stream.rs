@@ -158,7 +158,7 @@ impl<R: AsyncRead + Unpin> EncryptingReader<R> {
 }
 
 impl<R: AsyncRead + Unpin> AsyncRead for EncryptingReader<R> {
-    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, out: &mut io::ReadBuf<'_>) -> Poll<io::Result<()>> {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, out: &mut tokio::io::ReadBuf<'_>) -> Poll<io::Result<()>> {
         loop {
             if self.out_off < self.out.len() {
                 let n = (self.out.len() - self.out_off).min(out.remaining());
@@ -175,8 +175,8 @@ impl<R: AsyncRead + Unpin> AsyncRead for EncryptingReader<R> {
             }
             let cap = self.header.chunk_size as usize;
             while self.buf.len() < cap {
-                let mut tmp = vec![0u8; (cap - before).min(256 * 1024)];
-                let mut rb = io::ReadBuf::new(&mut tmp);
+                let mut tmp = vec![0u8; (cap - self.buf.len()).min(256 * 1024)];
+                let mut rb = tokio::io::ReadBuf::new(&mut tmp);
                 match Pin::new(&mut self.inner).poll_read(cx, &mut rb) {
                     Poll::Pending => return Poll::Pending,
                     Poll::Ready(Err(e)) => return Poll::Ready(Err(e)),
@@ -288,7 +288,7 @@ impl<R: AsyncRead + Unpin> DecryptingReader<R> {
 }
 
 impl<R: AsyncRead + Unpin> AsyncRead for DecryptingReader<R> {
-    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut io::ReadBuf<'_>) -> Poll<io::Result<()>> {
+    fn poll_read(mut self: Pin<&mut Self>, cx: &mut Context<'_>, buf: &mut tokio::io::ReadBuf<'_>) -> Poll<io::Result<()>> {
         if self.plain_off >= self.plain.len() {
             ready!(self.fill(cx))?;
             if self.done && self.plain_off >= self.plain.len() {

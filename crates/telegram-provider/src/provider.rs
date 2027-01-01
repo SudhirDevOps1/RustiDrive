@@ -134,16 +134,25 @@ impl TelegramProvider {
     /// Re-fetches the message to renew an expired file reference.
     async fn refresh_part(&self, part: &StoredPart, peer: &PeerRef) -> Result<StoredPart> {
         let msg_id: i32 = part.id.parse().map_err(|_| RustDriveError::Integrity("bad message id".into()))?;
-        let res = self.client().invoke(&tl::functions::channels::GetMessages { channel: tl::enums::InputChannel::from(peer), id: vec![tl::enums::InputMessage::Id { id: msg_id }] }).await.map_err(|e| classify(&e, &self.flood()))?;
-        let messages = match res {
-            tl::enums::messages::Messages::Messages(m) => m.messages,
-            tl::enums::messages::Messages::ChannelMessages(m) => m.messages,
-            tl::enums::messages::Messages::MessagesNotModified(_) => return Err(RustDriveError::NotFound(format!("message {msg_id} no longer exists"))),
-        };
-        let msg = messages.into_iter().next().ok_or_else(|| RustDriveError::NotFound(format!("message {msg_id} no longer exists")))?;
-        let tl::enums::Message::Message(m) = msg else { return Err(RustDriveError::NotFound(format!("message {msg_id} is empty"))) };
-        let media = m.media.ok_or_else(|| RustDriveError::NotFound("message has no media".into()))?;
-        extract_document(&media, msg_id, &part.access.get("name").cloned().unwrap_or_default(), peer)
+        let msgs = self.client().get_messages_by_id(*peer, &[msg_id]).await.map_err(|e| classify(&e, &self.flood()))?;
+        let msg = msgs.into_iter().next().flatten().ok_or_else(|| RustDriveError::NotFound(format!("message {msg_id} no longer exists")))?;
+        match msg.media() {
+            Some(grammers_client::media::Media::Document(d)) => match &d.raw.document {
+                tl::enums::Document::Document(doc) => {
+                    let mut fresh = Self::part_from_document(doc, msg_id, peer);
+                    fresh.checksum = part.checksum.clone();
+                    fresh.access.retain(|k, _| k != "name" && k != "mime");
+                    for (k, v) in &part.access {
+                        if k == "name" || k == "mime" {
+                            fresh.access.insert(k.clone(), v.clone());
+                        }
+                    }
+                    Ok(fresh)
+                }
+                _ => Err(RustDriveError::NotFound("document is empty".into())),
+            },
+            _ => Err(RustDriveError::NotFound("message has no document".into())),
+        }
     }
 
     async fn document_location(&self, part: &StoredPart, peer: &PeerRef) -> Result<(tl::enums::InputFileLocation, i32)> {
@@ -237,21 +246,6 @@ impl TelegramProvider {
     /// Total bytes stored so far in this process (the authoritative figure is the index).
     pub fn used_bytes(&self) -> u64 {
         self.used_bytes.load(Ordering::SeqCst)
-    }
-}
-
-fn extract_document(media: &tl::enums::MessageMedia, msg_id: i32, name: &str, peer: &PeerRef) -> Result<StoredPart> {
-    match media {
-        tl::enums::MessageMedia::Document(d) => match &d.document {
-            tl::enums::Document::Document(doc) => {
-                let mut p = TelegramProvider::part_from_document(doc, msg_id, peer);
-                p.access.insert("name".into(), name.to_string());
-                p.access.insert("mime".into(), doc.mime_type.clone());
-                Ok(p)
-            }
-            _ => Err(RustDriveError::NotFound("document is empty".into())),
-        },
-        _ => Err(RustDriveError::NotFound("message has no document".into())),
     }
 }
 
