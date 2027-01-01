@@ -73,8 +73,9 @@ impl StorageProvider for MemoryProvider {
     async fn put_blob(&self, data: &[u8], _name: &str, tag: &str) -> Result<StoredPart> {
         let mut g = self.inner.lock().unwrap();
         g.seq += 1;
-        let id = format!("mem-{}", g.seq);
-        g.tags.push((tag.to_string(), g.seq, id.clone()));
+        let seq = g.seq;
+        let id = format!("mem-{seq}");
+        g.tags.push((tag.to_string(), seq, id.clone()));
         g.blobs.insert(id.clone(), data.to_vec());
         Ok(StoredPart { provider: "memory".into(), id, access: Default::default(), size: data.len() as u64, checksum: Some(checksum(data)) })
     }

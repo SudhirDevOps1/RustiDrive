@@ -8,7 +8,7 @@ use base64::Engine;
 use rustidrive_app_core::{RustDriveError, Result};
 use rustidrive_encryption::format::{decrypt_chunk, file_key, FormatError, Header, NONCE_LEN, TAG_LEN};
 use rustidrive_encryption::{DecryptingReader, EncryptingReader, MasterKey};
-use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 use crate::manifest::{ObjectManifest, PartRef};
 use crate::provider::StorageProvider;
@@ -124,10 +124,11 @@ impl ObjectStore {
                 Some((off, st)) if *off == cursor => (st.clone(), true),
                 _ => (None, false),
             };
-            let mut window = (&mut stored).take(len);
+            let mut window = (&mut *stored).take(len);
             let progress_part: Option<crate::provider::PartProgress> = progress.clone().map(|p| {
                 let base = cursor;
-                Arc::new(move |done, _total| p(base + done, stored_total))
+                let cb: crate::provider::PartProgress = Arc::new(move |done: u64, _total: u64| p(base + done, stored_total));
+                cb
             });
             let (stored_part, new_state) = self.provider.put_part_stream(&mut window, len, name, this_resume, progress_part).await?;
             if advance {
@@ -213,7 +214,7 @@ impl ObjectStore {
     /// Streams the whole plaintext object into `writer`, authenticating every chunk.
     pub async fn download(&self, manifest: &ObjectManifest, key: Option<&MasterKey>, writer: &mut (dyn AsyncWrite + Unpin + Send)) -> Result<()> {
         manifest.validate()?;
-        let (tx, rx) = tokio::io::duplex(2 * WINDOW_BYTES as usize);
+        let (mut tx, mut rx) = tokio::io::duplex(2 * WINDOW_BYTES as usize);
         let provider = Arc::clone(&self.provider);
         let parts: Vec<PartRef> = manifest.parts.clone();
         let feeder = tokio::spawn(async move {
@@ -291,15 +292,6 @@ impl ObjectStore {
         let mut h = Hasher(blake3::Hasher::new(), 0);
         self.download(manifest, key, &mut h).await?;
         Ok(h.0.finalize().to_hex().to_string())
-    }
-}
-
-impl From<FormatError> for RustDriveError {
-    fn from(e: FormatError) -> Self {
-        match e {
-            FormatError::Authentication => RustDriveError::Integrity("encrypted content failed authentication".into()),
-            other => RustDriveError::Crypto(other.to_string()),
-        }
     }
 }
 

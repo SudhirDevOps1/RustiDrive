@@ -80,7 +80,7 @@ impl StorageProvider for LocalProvider {
         let path = self.blob_path(&id);
         let tmp = path.with_extension("part");
         let mut file = tokio::fs::File::create(&tmp).await?;
-        let mut taken = (*data).take(size);
+        let mut taken = (&mut *data).take(size);
         let copied = tokio::io::copy(&mut taken, &mut file).await?;
         file.sync_all().await?;
         drop(file);

@@ -14,10 +14,10 @@ pub const RUN_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 pub fn is_enabled(app_name: &str, bundle_id: &str) -> Result<bool> {
     #[cfg(target_os = "windows")]
     {
-        use winreg::enums::KeyAllAccess;
+        use winreg::enums::KEY_ALL_ACCESS;
         use winreg::RegKey;
         let hkcu = RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
-        let key = hkcu.open_subkey_with_flags(RUN_KEY, KeyAllAccess);
+        let key = hkcu.open_subkey_with_flags(RUN_KEY, KEY_ALL_ACCESS);
         Ok(match key {
             Ok(k) => k.get_value::<String, _>(app_name).is_ok(),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
@@ -49,10 +49,10 @@ pub fn set_enabled(app_name: &str, bundle_id: &str, minimized: bool, enabled: bo
     let quoted = format!("\"{}\"", exe.display());
     #[cfg(target_os = "windows")]
     {
-        use winreg::enums::{KeyAllAccess, HKEY_CURRENT_USER};
+        use winreg::enums::{KEY_ALL_ACCESS, HKEY_CURRENT_USER};
         use winreg::RegKey;
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-        let (key, _disp) = hkcu.create_subkey_with_flags(RUN_KEY, KeyAllAccess)?;
+        let (key, _disp) = hkcu.create_subkey_with_flags(RUN_KEY, KEY_ALL_ACCESS)?;
         let data = if minimized { format!("{quoted} --minimized") } else { quoted };
         key.set_value(app_name, &data)?;
         Ok(())
@@ -95,10 +95,10 @@ pub fn set_enabled(app_name: &str, bundle_id: &str, minimized: bool, enabled: bo
 fn disable(app_name: &str, bundle_id: &str) -> Result<()> {
     #[cfg(target_os = "windows")]
     {
-        use winreg::enums::KeyAllAccess;
+        use winreg::enums::KEY_ALL_ACCESS;
         use winreg::RegKey;
         let hkcu = RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
-        match hkcu.open_subkey_with_flags(RUN_KEY, KeyAllAccess) {
+        match hkcu.open_subkey_with_flags(RUN_KEY, KEY_ALL_ACCESS) {
             Ok(k) => match k.delete_value(app_name) {
                 Ok(()) => Ok(()),
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
