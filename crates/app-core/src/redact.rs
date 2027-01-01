@@ -65,7 +65,8 @@ impl std::fmt::Display for SecretString {
 impl Drop for SecretString {
     fn drop(&mut self) {
         // Best effort wipe of the heap buffer.
-        for b in self.0.as_bytes_mut() {
+        // SAFETY: zeroing the bytes does not change the UTF-8 validity of the string.
+        for b in unsafe { self.0.as_bytes_mut() } {
             *b = 0;
         }
     }

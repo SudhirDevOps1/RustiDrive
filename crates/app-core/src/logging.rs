@@ -19,7 +19,7 @@ impl RedactingWriter {
     pub fn new(log_dir: &Path) -> std::io::Result<Self> {
         let name = chrono::Local::now().format("rustidrive-%Y-%m-%d.log").to_string();
         let path = log_dir.join(name);
-        let file = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+        let file = std::fs::OpenOptions::new().create(true).append(true).open(&path)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -33,7 +33,8 @@ impl Write for RedactingWriter {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         let line = crate::redact::redact(&String::from_utf8_lossy(buf));
         let mut f = self.file.lock().expect("log mutex poisoned");
-        f.write_all(line.as_bytes())
+        f.write_all(line.as_bytes())?;
+        Ok(buf.len())
     }
     fn flush(&mut self) -> std::io::Result<()> {
         self.file.lock().expect("log mutex poisoned").flush()
@@ -53,8 +54,10 @@ pub fn init(log_dir: &Path) -> Result<(), crate::error::RustDriveError> {
     ONCE.call_once(|| {
         let filter = tracing_subscriber::EnvFilter::try_from_default_env()
             .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info,rustidrive=info,hyper=warn,grammers=warn"));
-        let file_layer = RedactingWriter::new(log_dir)
-            .map(|w| tracing_subscriber::fmt::layer().with_writer(w).with_ansi(false).with_target(true));
+        let file_layer = match RedactingWriter::new(log_dir) {
+            Ok(w) => Some(tracing_subscriber::fmt::layer().with_writer(w).with_ansi(false).with_target(true)),
+            Err(_) => None,
+        };
         let registry = tracing_subscriber::registry().with(filter).with(file_layer);
         let _ = registry.with(tracing_subscriber::fmt::layer().with_writer(std::io::stderr).with_ansi(true)).try_init();
     });

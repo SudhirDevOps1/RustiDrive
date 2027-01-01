@@ -1,4 +1,4 @@
-import { Copy, Cut, Download, Eye, FolderInput, Pencil, Pin, PinOff, Star, StarOff, Trash2, X } from "lucide-react";
+import { Copy, Download, Eye, FolderInput, Pencil, Pin, PinOff, Scissors, Star, StarOff, Trash2, X } from "lucide-react";
 import { IconButton } from "../Button";
 import { plural } from "../../lib/format";
 import type { NodeDto } from "../../lib/types";
@@ -37,7 +37,7 @@ export function SelectionBar(p: SelectionBarProps) {
       <IconButton label="Download" icon={<Download size={16} />} onClick={p.onDownload} disabled={p.busy} />
       {p.allowStructure && (
         <>
-          <IconButton label="Cut" icon={<Cut size={16} />} onClick={p.onCut} />
+          <IconButton label="Cut" icon={<Scissors size={16} />} onClick={p.onCut} />
           <IconButton label="Copy" icon={<Copy size={16} />} onClick={p.onCopy} />
           <IconButton label={`Paste ${p.clipboardCount > 0 ? `${plural(p.clipboardCount, "item")} here` : ""}`.trim()} icon={<FolderInput size={16} />} onClick={p.onPaste} disabled={p.clipboardCount === 0 || p.busy} />
           <IconButton label="Rename (F2)" icon={<Pencil size={16} />} onClick={p.onRename} disabled={!single || p.busy} />

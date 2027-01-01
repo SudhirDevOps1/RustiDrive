@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getCurrent } from "@tauri-apps/api/window";
+import { getCurrentWindow, type DragDropEvent } from "@tauri-apps/api/window";
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
   ClipboardPaste,
-  Cut,
+  Copy,
   Download,
   FileUp,
   FolderPlus,
@@ -15,6 +15,7 @@ import {
   Pencil,
   RefreshCw,
   Rows3,
+  Scissors,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -30,11 +31,11 @@ import { useHotkeys } from "../hooks/useHotkeys";
 import { useNodeActions } from "../hooks/useNodeActions";
 import { useSelection } from "../hooks/useSelection";
 import { toast } from "../hooks/useToast";
-import nav, { cn, errMsg, navigate } from "../lib/utils";
+import nav, { cn, errMsg, navigate, registerSearchFocus } from "../lib/utils";
 import { ipc } from "../lib/ipc";
 import { joinPath, plural as pluralFn } from "../lib/format";
 import type { NodeDto } from "../lib/types";
-import { IconButton } from "../components/Button";
+import { Button, IconButton } from "../components/Button";
 import { Kbd, Select } from "../components/Input";
 import { invalidName, useConfirm, usePrompt } from "../components/Modal";
 import { ErrorState } from "../components/Card";
@@ -93,7 +94,7 @@ export function DrivePage() {
 
   // Ctrl/Cmd+K from anywhere focuses this search box.
   useEffect(() => {
-    nav.registerSearchFocus(() => {
+    registerSearchFocus(() => {
       searchRef.current?.focus();
       searchRef.current?.select();
     });
@@ -101,7 +102,7 @@ export function DrivePage() {
       nav.pendingSearchFocus = false;
       window.setTimeout(() => searchRef.current?.focus(), 30);
     }
-    return () => nav.registerSearchFocus(null);
+    return () => registerSearchFocus(null);
   }, []);
 
   useEffect(() => {
@@ -120,8 +121,8 @@ export function DrivePage() {
   useEffect(() => {
     let disposed = false;
     let unlisten: (() => void) | null = null;
-    getCurrent()
-      .onDragDropEvent((event) => {
+    getCurrentWindow()
+      .onDragDropEvent((event: DragDropEvent) => {
         const p = event.payload;
         if (p.type === "enter") setOsDrag(true);
         else if (p.type === "leave") setOsDrag(false);
@@ -130,7 +131,7 @@ export function DrivePage() {
           if (p.paths.length > 0) void enqueueUpload(p.paths, pathRef.current, false);
         }
       })
-      .then((fn) => {
+      .then((fn: () => void) => {
         if (disposed) fn();
         else unlisten = fn;
       })
@@ -275,7 +276,7 @@ export function DrivePage() {
     ? [
         ...(menuNode.kind === "folder" ? [{ label: "Open", icon: <FolderSymlink size={16} />, onSelect: () => openNode(menuNode) }] : []),
         { label: "Download", icon: <Download size={16} />, onSelect: () => void actions.download(selection.items) },
-        { separator: true, label: "Cut", icon: <Cut size={16} />, onSelect: () => setClipboard({ paths: selection.items.map((n) => n.path), mode: "cut" }) },
+        { separator: true, label: "Cut", icon: <Scissors size={16} />, onSelect: () => setClipboard({ paths: selection.items.map((n) => n.path), mode: "cut" }) },
         { label: "Copy", icon: <Copy size={16} />, onSelect: () => setClipboard({ paths: selection.items.map((n) => n.path), mode: "copy" }) },
         {
           label: "Paste into folder",

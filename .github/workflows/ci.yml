@@ -56,8 +56,16 @@ jobs:
       - name: Build frontend (placeholder on failure so Rust diagnostics still surface)
         run: |
           (npm ci --prefix frontend && npm run build --prefix frontend) || (mkdir -p frontend/dist && echo '<!doctype html><html><body>placeholder</body></html>' > frontend/dist/index.html)
-      - name: Workspace compiles (all targets)
-        run: cargo build --workspace --all-targets
+      - name: Check every crate independently (reports all errors in one run)
+        shell: bash
+        run: |
+          status=0
+          for c in rustidrive-app-core rustidrive-encryption rustidrive-storage-engine rustidrive-metadata-store rustidrive-sync-engine rustidrive-transfer-engine rustidrive-cache-engine rustidrive-thumbnail-engine rustidrive-platform rustidrive-diagnostics rustidrive-update-engine rustidrive-telegram-provider rustidrive-filesystem; do
+            echo "::group::cargo check $c"
+            cargo check --all-targets -p "$c" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
       - name: Unit and integration tests
         run: cargo test --workspace --no-fail-fast
       - name: Benchmarks compile

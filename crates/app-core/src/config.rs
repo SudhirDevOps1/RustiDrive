@@ -133,7 +133,7 @@ impl AppSettings {
     /// complaints; the settings are only persisted when the list is empty.
     pub fn validate(&mut self) -> Vec<String> {
         let mut issues = Vec::new();
-        self.max_concurrency = self.max_concurrency.clamp(MIN_CONCURRENCY, MAX_CONCURRENCY);
+        self.max_concurrent = self.max_concurrent.clamp(MIN_CONCURRENCY, MAX_CONCURRENCY);
         let letter = self.drive_letter.trim().to_ascii_uppercase();
         let ok = letter.len() == 1 && letter.as_bytes()[0].is_ascii_uppercase() && letter.as_bytes()[0] != b'C';
         if !ok {

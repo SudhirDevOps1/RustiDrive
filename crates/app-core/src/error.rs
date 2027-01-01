@@ -91,7 +91,7 @@ impl RustDriveError {
             RustDriveError::Offline | RustDriveError::Network(_) | RustDriveError::Timeout(_) => libc_errno("EHOSTDOWN"),
             RustDriveError::Cancelled => libc_errno("ECANCELED"),
             RustDriveError::Integrity(_) | RustDriveError::Crypto(_) => libc_errno("EIO"),
-            _ => libc_errno("EIO", 5),
+            _ => libc_errno("EIO"),
         }
     }
 

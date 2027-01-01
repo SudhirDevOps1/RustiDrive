@@ -31,7 +31,7 @@ pub struct AppPaths {
 impl AppPaths {
     /// Resolves directories, honouring `RUSTIDRIVE_HOME` (portable builds and tests).
     pub fn resolve() -> Result<Self> {
-        if let Ok(home) = std::env::var_os("RUSTIDRIVE_HOME") {
+        if let Some(home) = std::env::var_os("RUSTIDRIVE_HOME") {
             let home = PathBuf::from(home);
             let p = Self {
                 config_dir: home.join("config"),

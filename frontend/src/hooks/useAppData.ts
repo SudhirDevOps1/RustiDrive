@@ -6,6 +6,7 @@ import { useTransferFeed, type TransferFeed } from "./useTransfers";
 import { ipc } from "../lib/ipc";
 import { notifySystem } from "../lib/notify";
 import { baseName } from "../lib/format";
+import { errMsg, navigate } from "../lib/utils";
 import type {
   AccountStatus,
   AppInfo,
@@ -135,6 +136,7 @@ export function useAppDataState(): AppData {
   const reloadAccount = account.reload;
   const reloadVault = vault.reload;
   const reloadSync = sync.reload;
+  const reloadMount = mount.reload;
   const wasUnlocked = useRef(false);
   useEvent<unknown>("account://status", () => void reloadAccount());
   useEvent<unknown>("account://user", () => void reloadAccount());
