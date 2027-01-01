@@ -222,7 +222,8 @@ async fn finish_login(s: &AppState) -> Result<()> {
 
 #[tauri::command]
 pub async fn account_logout(s: State<'_, AppState>) -> CmdResult<()> {
-    if let Some(tg) = s.telegram.write().expect("tg").take() {
+    let tg = s.telegram.write().expect("tg").take();
+    if let Some(tg) = tg {
         tg.logout().await.map_err(err)?;
     }
     *s.telegram_provider.write().expect("tgp") = None;
@@ -581,12 +582,12 @@ pub async fn transfers_speed_history(s: State<'_, AppState>) -> CmdResult<Vec<Sp
 
 #[tauri::command]
 pub async fn cache_stats(s: State<'_, AppState>) -> CmdResult<rustidrive_cache_engine::engine::CacheStats> {
-    cache().await.map_err(err)
+    cache.clear().await.map_err(err)
 }
 
 #[tauri::command]
 pub async fn cache_clear(s: State<'_, AppState>) -> CmdResult<u64> {
-    cache().await.map_err(err)
+    cache.stats().await.map_err(err)
 }
 
 #[derive(Serialize)]
@@ -597,7 +598,7 @@ pub struct CacheVerify {
 
 #[tauri::command]
 pub async fn cache_verify(s: State<'_, AppState>) -> CmdResult<CacheVerify> {
-    let corrupt = cache().await.map_err(err)?;
+    let corrupt = cache.verify().await.map_err(err)?;
     Ok(CacheVerify { ok: corrupt.is_empty(), corrupt })
 }
 
