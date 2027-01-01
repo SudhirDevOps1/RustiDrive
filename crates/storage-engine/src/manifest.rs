@@ -141,6 +141,8 @@ mod tests {
         let mut m = ObjectManifest { size: 10, encrypted: false, enc_header: None, parts: vec![part(0, 0, 4), part(1, 5, 5)] };
         assert!(m.validate().is_err());
         m.parts[1].offset = 4;
+        assert!(m.validate().is_err(), "size must equal the sum of part lengths");
+        m.size = 9;
         assert!(m.validate().is_ok());
         m.size = 11;
         assert!(m.validate().is_err());

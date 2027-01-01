@@ -173,7 +173,10 @@ pub fn merge(base: Option<&IndexSnapshot>, local: &IndexSnapshot, remote: &Index
     let merged_entries: Vec<IndexEntry> = merged.into_values().collect();
     let remote_sig: Vec<(String, String)> = remote.entries.iter().map(|e| (e.path.clone(), e.signature())).collect();
     let merged_sig: Vec<(String, String)> = merged_entries.iter().map(|e| (e.path.clone(), e.signature())).collect();
-    result.needs_publish = merged_sig != remote_sig || devices.values().map(|d| d.last_seen).max() > remote.devices.iter().map(|d| d.last_seen).max();
+    let remote_device_ids: std::collections::BTreeSet<String> = remote.devices.iter().map(|d| d.id.clone()).collect();
+    let registry_changed = devices.keys().cloned().collect::<std::collections::BTreeSet<_>>() != remote_device_ids
+        || devices.values().any(|d| remote.devices.iter().any(|r| r.id == d.id && (r.name != d.name || r.removed != d.removed)));
+    result.needs_publish = merged_sig != remote_sig || registry_changed || devices.values().map(|d| d.last_seen).max() > remote.devices.iter().map(|d| d.last_seen).max();
     result.merged = merged_entries;
     result
 }

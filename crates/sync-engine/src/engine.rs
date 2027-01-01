@@ -197,8 +197,11 @@ impl SyncEngine {
             Some(r) => r,
             None => {
                 // Nothing published yet: publish the local index.
-                let local = self.local_snapshot(0).await?;
-                self.publish(&local, None).await?;
+                let mut snap = self.local_snapshot(0).await?;
+                snap.revision = 1;
+                self.register_device(&mut snap).await?;
+                self.publish(&snap, None).await?;
+                self.finish_round(&snap).await?;
                 return Ok(SyncReport { revision: 1, published: true, remote_found: false, started_at: started, finished_at: chrono::Utc::now().timestamp_millis(), ..Default::default() });
             }
         };
@@ -207,6 +210,7 @@ impl SyncEngine {
             Some(b) => serde_json::from_str(&b.json).ok(),
             None => None,
         };
+        self.ensure_device_registered().await?;
         let local = self.local_snapshot(remote.revision).await?;
         let merged = merge(base_snap.as_ref(), &local, &remote);
         let mut report = SyncReport { revision: remote.revision, remote_found: true, conflicts: merged.conflicts.len() as u32, started_at: started, ..Default::default() };
@@ -230,15 +234,11 @@ impl SyncEngine {
                 }
             }
         }
-        let mut me = self.device.clone();
-        me.last_seen = started;
-        devices.insert(me.id.clone(), me);
-        for d in devices.values() {
-            self.repo.upsert_device(d).await?;
-        }
-        report.published_devices = devices.len();
+        // `self.device` is already part of `local.devices` (registered at the start of the round).
+        let merged_devices: Vec<Device> = devices.into_values().collect();
+        report.published_devices = merged_devices.len();
 
-        let mut merged_snap = IndexSnapshot::new(remote.revision, &self.device.id, merged.merged.clone(), devices.values().cloned().collect());
+        let mut merged_snap = IndexSnapshot::new(remote.revision, &self.device.id, merged.merged.clone(), merged_devices.clone());
         if merged.needs_publish {
             merged_snap.revision = remote.revision + 1;
             self.publish(&merged_snap, Some(&remote)).await?;
@@ -247,14 +247,53 @@ impl SyncEngine {
         } else {
             merged_snap.revision = remote.revision;
         }
-        self.repo.set_sync_base(&SyncBase { remote_revision: merged_snap.revision, json: String::from_utf8(merged_snap.to_json()?).map_err(|_| RustDriveError::Other("snapshot not utf8".into()))? }).await?;
+        self.finish_round(&merged_snap).await?;
+        report.finished_at = chrono::Utc::now().timestamp_millis();
+        info!(applied = report.applied, published = report.published, conflicts = report.conflicts, revision = report.revision, "sync complete");
+        Ok(report)
+    }
+
+    /// Adds this device (with a fresh `last_seen`) to a device list and persists the registry.
+    async fn register_in(&self, devices: &mut Vec<Device>, now: i64) -> Result<()> {
+        let mut me = self.device.clone();
+        me.last_seen = now;
+        match devices.iter_mut().find(|d| d.id == me.id) {
+            Some(cur) => *cur = me,
+            None => devices.push(me),
+        }
+        for d in devices {
+            self.repo.upsert_device(d).await?;
+        }
+        Ok(())
+    }
+
+    /// Makes sure this device is in the local registry, so the merge publishes it once and
+    /// later rounds stay quiet (a fresh `last_seen` is written only when publishing anyway).
+    async fn ensure_device_registered(&self) -> Result<()> {
+        if self.repo.devices().await?.iter().any(|d| d.id == self.device.id) {
+            return Ok(());
+        }
+        let mut me = self.device.clone();
+        me.last_seen = chrono::Utc::now().timestamp_millis();
+        self.repo.upsert_device(&me).await
+    }
+
+    /// Registers this device inside a snapshot about to be published.
+    async fn register_device(&self, snap: &mut IndexSnapshot) -> Result<()> {
+        let now = chrono::Utc::now().timestamp_millis();
+        self.register_in(&mut snap.devices, now).await
+    }
+
+    /// Records the merged snapshot as the common ancestor for the next round and marks
+    /// local changes as published. Expired tombstones are dropped.
+    async fn finish_round(&self, snap: &IndexSnapshot) -> Result<()> {
+        let json = String::from_utf8(snap.to_json()?).map_err(|_| RustDriveError::Other("snapshot not utf8".into()))?;
+        self.repo.set_sync_base(&SyncBase { remote_revision: snap.revision, json }).await?;
         if let Ok(max) = self.repo.unsynced_changes().await.map(|c| c.last().map(|r| r.seq).unwrap_or(0)) {
             self.repo.mark_changes_synced(max).await?;
         }
         self.repo.purge_tombstones(chrono::Utc::now().timestamp_millis() - crate::snapshot::TOMBSTONE_TTL_MS).await?;
-        report.finished_at = chrono::Utc::now().timestamp_millis();
-        info!(applied = report.applied, published = report.published, conflicts = report.conflicts, revision = report.revision, "sync complete");
-        Ok(report)
+        Ok(())
     }
 
     /// Publishes `snap` as the new remote index and removes the superseded blob.
@@ -284,9 +323,8 @@ impl SyncEngine {
             self.upsert_from_entry(e).await?;
         }
         let mut snap = remote.clone();
-        snap.revision += 1;
         snap.generated_by = self.device.id.clone();
-        self.repo.set_sync_base(&SyncBase { remote_revision: remote.revision, json: String::from_utf8(snap.to_json()?).map_err(|_| RustDriveError::Other("snapshot not utf8".into()))? }).await?;
+        self.finish_round(&snap).await?;
         Ok(SyncReport { revision: remote.revision, applied: sorted.len() as u32, remote_found: true, started_at: chrono::Utc::now().timestamp_millis(), finished_at: chrono::Utc::now().timestamp_millis(), ..Default::default() })
     }
 }
@@ -392,9 +430,11 @@ mod tests {
         assert!(kids.iter().any(|k| k.name.starts_with("a (conflict from d2 at ")));
         // d1's own content is still at the original path.
         assert_eq!(c1.repo.resolve("/Docs/a.txt").await.unwrap().unwrap().size, 5000);
-        // After d2 syncs again, it also sees the conflict copy.
+        // After d2 syncs again it receives the conflict copy (holding its own content) and
+        // d1's canonical version at the original path, so both devices converge.
         let r2 = e2.run().await.unwrap();
-        assert_eq!(r2.applied, 1);
+        assert_eq!(r2.applied, 2);
+        assert_eq!(r2.conflicts, 0);
         let kids2 = c2.repo.children(c2.repo.resolve("/Docs").await.unwrap().unwrap().id).await.unwrap();
         assert_eq!(kids2.len(), 2);
     }

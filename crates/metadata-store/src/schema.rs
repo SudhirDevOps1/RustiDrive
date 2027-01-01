@@ -6,7 +6,7 @@ use rusqlite::{Connection, OptionalExtension};
 pub const SCHEMA_VERSION: i64 = 1;
 
 /// Creates the root folder if missing. Root has id 1, no parent, empty name.
-fn ensure_root(conn: &Connection) -> rusqlite::Result<()> {
+pub(crate) fn ensure_root(conn: &Connection) -> rusqlite::Result<()> {
     let n: i64 = conn.query_row("SELECT COUNT(*) FROM nodes WHERE parent_id IS NULL", [], |r| r.get(0))?;
     if n == 0 {
         let now = chrono::Utc::now().timestamp_millis();

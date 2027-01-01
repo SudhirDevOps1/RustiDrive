@@ -19,8 +19,11 @@ pub fn parse_version(input: &str) -> Option<Version> {
 /// Compares two version strings. Returns `None` if either is unparseable.
 /// `-1` when `a < b`, `0` when equal (build metadata ignored), `1` when `a > b`.
 pub fn compare(a: &str, b: &str) -> Option<i32> {
-    let a = parse_version(a)?;
-    let b = parse_version(b)?;
+    let mut a = parse_version(a)?;
+    let mut b = parse_version(b)?;
+    // Build metadata never decides precedence (`1.0.0+build.5` == `1.0.0`).
+    a.build = semver::BuildMetadata::EMPTY;
+    b.build = semver::BuildMetadata::EMPTY;
     Some(if a < b { -1 } else if a > b { 1 } else { 0 })
 }
 
@@ -28,7 +31,10 @@ pub fn compare(a: &str, b: &str) -> Option<i32> {
 /// count as an update for a stable current version (mirrors GitHub's "latest release" semantics).
 pub fn is_newer(candidate: &str, current: &str) -> bool {
     match (parse_version(candidate), parse_version(current)) {
-        (Some(c), Some(cur)) => c > cur && !(c.pre.as_str() != "" && cur.pre.as_str() == ""),
+        (Some(mut c), Some(cur)) => {
+            c.build = semver::BuildMetadata::EMPTY;
+            c > cur && !(c.pre.as_str() != "" && cur.pre.as_str() == "")
+        }
         _ => false,
     }
 }

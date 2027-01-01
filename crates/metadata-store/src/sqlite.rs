@@ -11,7 +11,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::model::*;
 use crate::repository::{AnalyticsRow, DriveStats, MetadataRepository, SearchFilters, SyncBase};
-use crate::schema::migrate;
+use crate::schema::{ensure_root, migrate};
 
 pub struct SqliteRepository {
     conn: Arc<Mutex<Connection>>,
@@ -447,6 +447,10 @@ impl MetadataRepository for SqliteRepository {
         let c = lock(&self.conn)?;
         let tx = c.unchecked_transaction().map_err(db)?;
         tx.execute_batch("DELETE FROM nodes; DELETE FROM sqlite_sequence WHERE name='changes';").map_err(db)?;
+        // The root row (id 1) must come first: parents are resolved relative to it.
+        if !nodes.iter().any(|n| n.parent_id.is_none()) {
+            ensure_root(&tx).map_err(db)?;
+        }
         for n in nodes {
             write_node(&tx, n, true).map_err(db)?;
         }

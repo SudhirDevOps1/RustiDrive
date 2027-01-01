@@ -280,7 +280,11 @@ mod tests {
     #[test]
     fn master_key_never_prints() {
         let k = MasterKey::generate();
-        assert!(!format!("{k:?}").chars().any(|c| c.is_ascii_hexdigit()));
+        let dbg = format!("{k:?}");
+        assert!(dbg.contains("REDACTED"), "{dbg}");
+        // The raw key (hex or base64) must never appear.
+        assert!(!dbg.chars().any(|c| c.is_ascii_digit()));
+        assert_ne!(dbg.to_lowercase(), k.expose().iter().map(|b| format!("{b:02x}")).collect::<String>());
     }
 
     #[test]

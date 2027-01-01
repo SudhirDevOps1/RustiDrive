@@ -121,9 +121,15 @@ impl<R: AsyncRead + Unpin> AsyncRead for ThrottledSource<R> {
                 return std::task::Poll::Pending;
             }
         }
-        let before = buf.filled().len();
-        let r = std::pin::Pin::new(&mut this.inner).poll_read(cx, &mut buf.take(MAX_GRANT));
-        let got = buf.filled().len() - before;
+        // `ReadBuf::take` yields an independent view over the unfilled section: whatever the
+        // inner reader fills there has to be committed to the caller's buffer explicitly.
+        let mut window = buf.take(MAX_GRANT);
+        let r = std::pin::Pin::new(&mut this.inner).poll_read(cx, &mut window);
+        let got = window.filled().len();
+        drop(window);
+        if got > 0 {
+            buf.advance(got);
+        }
         // Return unused reservation for short reads.
         if got < MAX_GRANT && this.limiter.limit().is_some() {
             let mut st = this.limiter.state.lock().expect("limiter mutex");

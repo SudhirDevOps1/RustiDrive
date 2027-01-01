@@ -94,8 +94,10 @@ impl ObjectStore {
         };
 
         // Build the stored byte stream.
-        let mut stored: Box<dyn AsyncRead + Unpin + Send> = match (&key, &header) {
-            (Some(k), Some(h)) => Box::new(EncryptingReader::resume(src, k, *h)),
+        // A fresh upload starts with the 33-byte header; a resumed upload reuses the header that
+        // is already stored in the first confirmed part (so it must not be emitted again).
+        let mut stored: Box<dyn AsyncRead + Unpin + Send> = match (&key, resume.as_ref().filter(|_| skip_stored > 0)) {
+            (Some(k), Some(r)) => Box::new(EncryptingReader::resume(src, k, r.header(k)?)),
             (Some(k), None) => Box::new(EncryptingReader::new(src, k, self.chunk_size, size)),
             _ => Box::new(src),
         };

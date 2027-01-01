@@ -251,6 +251,8 @@ mod tests {
         assert!(!is_valid_name("CON.txt"));
         assert!(!is_valid_name("trailing."));
         assert!(!is_valid_name(" lead"));
-        assert!(is_valid_name("nul.txt"));
+        assert!(!is_valid_name("nul.txt"));
+        assert!(!is_valid_name("com1"));
+        assert!(is_valid_name("null.txt"));
     }
 }

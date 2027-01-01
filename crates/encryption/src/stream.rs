@@ -413,7 +413,10 @@ mod tests {
         r.read_to_end(&mut got).await.unwrap();
         let (_, expected) = crate::format::encrypt_bytes(&master, 64 * 1024, &data).unwrap();
         assert_eq!(got.len(), expected.len());
-        assert_eq!(&got[..HEADER_LEN], &expected[..HEADER_LEN]);
+        // Header: magic/version/chunk size/length are deterministic; the 16-byte file id and the
+        // per-chunk nonces are fresh random material for every stream.
+        assert_eq!(&got[..17], &expected[..17]);
+        assert_ne!(&got[17..HEADER_LEN], &expected[17..HEADER_LEN]);
         let back = crate::format::decrypt_bytes(&master, &got).unwrap();
         assert_eq!(back, data);
     }
