@@ -228,7 +228,7 @@ impl TelegramSession {
             self.flood.wait_turn().await?;
             let token = self.client.invoke(&tl::functions::auth::ExportLoginToken { api_id: self.api_id, api_hash: self.api_hash.clone(), except_ids: except.clone() }).await.map_err(|e| classify(&e, &self.flood))?;
             let (expires, bytes) = match token {
-                tl::enums::auth::LoginToken::LoginToken(t) => (t.expires, t.token),
+                tl::enums::auth::LoginToken::Token(t) => (t.expires, t.token),
                 other => {
                     warn!("unexpected login token variant: {other:?}");
                     return Err(RustDriveError::Other("unexpected Telegram login response".into()));
@@ -339,7 +339,6 @@ mod tests {
         assert!("+1555abc".chars().any(|c| !c.is_ascii_digit()));
     }
 
-    #[test]
     #[tokio::test]
     async fn api_credential_shape_is_checked_before_network() {
         assert!(matches!(validate_api_credentials(0, "x").await, Err(RustDriveError::InvalidArgument(_))));

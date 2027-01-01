@@ -216,10 +216,10 @@ impl MetadataRepository for SqliteRepository {
 
     async fn update_node(&self, node: &Node) -> Result<()> {
         let c = lock(&self.conn)?;
-        let n = c.execute(&format!("UPDATE nodes SET parent_id=?2,name=?3,name_key=?4,kind=?5,size=?6,mtime=?7,ctime=?8,manifest=?9,favorite=?10,pinned=?11,version=?12,modified_by=?13,deleted=?14,deleted_at=?15,checksum=?16,enc_name=?17,conflict_of=?18,local_state=?19 WHERE id=?1"), {
-            let manifest = node.manifest.as_ref().map(|m| serde_json::to_string(m).unwrap_or_default());
-            params![node.id, node.parent_id, node.name, name_key(&node.name), node.kind.as_str(), node.size as i64, node.mtime, node.ctime, manifest, node.favorite as i64, node.pinned as i64, node.version as i64, node.modified_by, node.deleted as i64, node.deleted_at, node.checksum, node.enc_name, node.conflict_of, state_str(node.local_state)]
-        }).map_err(db)?;
+        let manifest = node.manifest.as_ref().map(|m| serde_json::to_string(m).unwrap_or_default());
+        let sql = "UPDATE nodes SET parent_id=?2,name=?3,name_key=?4,kind=?5,size=?6,mtime=?7,ctime=?8,manifest=?9,favorite=?10,pinned=?11,version=?12,modified_by=?13,deleted=?14,deleted_at=?15,checksum=?16,enc_name=?17,conflict_of=?18,local_state=?19 WHERE id=?1";
+        let values = params![node.id, node.parent_id, node.name, name_key(&node.name), node.kind.as_str(), node.size as i64, node.mtime, node.ctime, manifest, node.favorite as i64, node.pinned as i64, node.version as i64, node.modified_by, node.deleted as i64, node.deleted_at, node.checksum, node.enc_name, node.conflict_of, state_str(node.local_state)];
+        let n = c.execute(sql, values).map_err(db)?;
         if n == 0 {
             return Err(RustDriveError::NotFound(format!("node {}", node.id)));
         }
@@ -334,19 +334,22 @@ impl MetadataRepository for SqliteRepository {
     async fn recent(&self, limit: u32) -> Result<Vec<Node>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare(&format!("SELECT {COLS} FROM nodes WHERE deleted=0 AND kind='file' ORDER BY mtime DESC LIMIT ?1")).map_err(db)?;
-        Ok(stmt.query_map([limit], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([limit], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn favorites(&self) -> Result<Vec<Node>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare(&format!("SELECT {COLS} FROM nodes WHERE deleted=0 AND favorite=1 ORDER BY name_key")).map_err(db)?;
-        Ok(stmt.query_map([], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn offline(&self) -> Result<Vec<Node>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare(&format!("SELECT {COLS} FROM nodes WHERE deleted=0 AND pinned=1 ORDER BY name_key")).map_err(db)?;
-        Ok(stmt.query_map([], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn search(&self, query: &str, filters: &SearchFilters, limit: u32) -> Result<Vec<Node>> {
@@ -392,7 +395,8 @@ impl MetadataRepository for SqliteRepository {
         sql.push_str(&limit.to_string());
         let mut stmt = c.prepare(&sql).map_err(db)?;
         let refs: Vec<&dyn rusqlite::ToSql> = args.iter().map(|a| a.as_ref()).collect();
-        Ok(stmt.query_map(refs.as_slice(), row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map(refs.as_slice(), row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn duplicates(&self) -> Result<Vec<Vec<Node>>> {
@@ -413,19 +417,22 @@ impl MetadataRepository for SqliteRepository {
     async fn conflicts(&self) -> Result<Vec<Node>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare(&format!("SELECT {COLS} FROM nodes WHERE deleted=0 AND local_state='conflict' ORDER BY mtime DESC")).map_err(db)?;
-        Ok(stmt.query_map([], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn live_nodes(&self) -> Result<Vec<Node>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare(&format!("SELECT {COLS} FROM nodes WHERE deleted=0 ORDER BY id")).map_err(db)?;
-        Ok(stmt.query_map([], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn tombstones(&self) -> Result<Vec<Node>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare(&format!("SELECT {COLS} FROM nodes WHERE deleted=1 ORDER BY deleted_at")).map_err(db)?;
-        Ok(stmt.query_map([], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([], row_to_node).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn purge_tombstones(&self, older_than_ms: i64) -> Result<u64> {
@@ -459,7 +466,8 @@ impl MetadataRepository for SqliteRepository {
     async fn versions(&self, node_id: i64) -> Result<Vec<VersionRecord>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare("SELECT node_id,version,mtime,size,manifest,modified_by,saved_at FROM versions WHERE node_id=?1 ORDER BY version DESC").map_err(db)?;
-        Ok(stmt.query_map([node_id], row_to_version).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([node_id], row_to_version).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn upsert_device(&self, d: &Device) -> Result<()> {
@@ -475,7 +483,8 @@ impl MetadataRepository for SqliteRepository {
     async fn devices(&self) -> Result<Vec<Device>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare("SELECT id,name,os,created_at,last_seen,removed,session_hint FROM devices ORDER BY created_at").map_err(db)?;
-        Ok(stmt.query_map([], row_to_device).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([], row_to_device).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn remove_device(&self, id: &str) -> Result<()> {
@@ -534,7 +543,8 @@ impl MetadataRepository for SqliteRepository {
     async fn transfers(&self) -> Result<Vec<TransferRecord>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare("SELECT id,kind,path,local,state,bytes_done,total,error,created_at,finished_at,priority,manifest,attempts FROM transfers ORDER BY priority DESC, created_at").map_err(db)?;
-        Ok(stmt.query_map([], row_to_transfer).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([], row_to_transfer).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn transfer(&self, id: &str) -> Result<Option<TransferRecord>> {
@@ -556,7 +566,8 @@ impl MetadataRepository for SqliteRepository {
     async fn active_transfers_for(&self, path: &str, kind: TransferKind) -> Result<Vec<TransferRecord>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare("SELECT id,kind,path,local,state,bytes_done,total,error,created_at,finished_at,priority,manifest,attempts FROM transfers WHERE path=?1 AND kind=?2 AND state IN ('queued','active','paused')").map_err(db)?;
-        Ok(stmt.query_map(params![path, kind_str(kind)], row_to_transfer).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map(params![path, kind_str(kind)], row_to_transfer).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn cache_upsert(&self, e: &CacheEntry) -> Result<()> {
@@ -572,7 +583,8 @@ impl MetadataRepository for SqliteRepository {
     async fn cache_list(&self) -> Result<Vec<CacheEntry>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare("SELECT node_id,path,size,atime,pinned,checksum,dirty FROM cache_entries ORDER BY atime").map_err(db)?;
-        Ok(stmt.query_map([], row_to_cache).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([], row_to_cache).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn cache_get(&self, node_id: i64) -> Result<Option<CacheEntry>> {
@@ -643,7 +655,7 @@ impl MetadataRepository for SqliteRepository {
 
     async fn backup_to(&self, path: &str) -> Result<()> {
         let c = lock(&self.conn)?;
-        let dst = Connection::open(path).map_err(db)?;
+        let mut dst = Connection::open(path).map_err(db)?;
         rusqlite::backup::Backup::new(&*c, &mut dst).map_err(db)?.run_to_completion(64, std::time::Duration::from_millis(10), None).map_err(db)?;
         Ok(())
     }

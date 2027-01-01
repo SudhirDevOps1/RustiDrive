@@ -334,6 +334,7 @@ impl StorageProvider for TelegramProvider {
             let stopped = Arc::clone(&stopped);
             let done_set = Arc::clone(&done_set);
             let rx = Arc::clone(&rx);
+            let progress = progress.clone();
             workers.push(tokio::spawn(async move {
                 loop {
                     let item = rx.lock().await.recv().await;
