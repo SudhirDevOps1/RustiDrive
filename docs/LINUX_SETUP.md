@@ -16,7 +16,8 @@
 2. `chmod +x RustiDrive*.AppImage` and run it. On some distributions you also
    need `libfuse2` for AppImage itself, which is separate from the `fuse3`
    RustiDrive mounts with.
-3. Set `RUSTIDRIVE_API_HASH` in the environment before launching.
+3. Run it. Enter your `api_id` and `api_hash` under **Settings, Storage**,
+   then sign in under **Settings, Telegram account**.
 
 ### deb
 
@@ -62,9 +63,8 @@ The in-app toggle writes `~/.config/autostart/rustidrive.desktop` with
 (GNOME, KDE Plasma, XFCE, Cinnamon, MATE) start RustiDrive at sign-in. Wayland
 and X11 sessions are both supported by the Tauri shell (WebKitGTK).
 
-The `RUSTIDRIVE_API_HASH` variable must be visible to the autostarted process.
-Set it in `~/.profile` or your environment, or edit the `.desktop` file to
-launch a small script that exports it first.
+The Telegram credentials are read from settings, so an autostarted instance
+works without any extra environment.
 
 ## Troubleshooting
 

@@ -23,7 +23,7 @@ on Tauri.
 | `diagnostics` | app-core, metadata-store, storage-engine | Redacted diagnostics report |
 | `update-engine` | app-core | GitHub Releases check, trusted URL guard, download, installer launch |
 | `src-tauri` | all of the above | Tauri commands (`commands.rs`), `AppState`, tray, mount, shutdown |
-| `frontend` | none (web UI) | TypeScript UI that calls Tauri commands |
+| `frontend` | none (talks to `src-tauri` over IPC only) | React 18 + TypeScript (strict) + Vite 6 + Tailwind web UI; presentation only |
 
 ## Dependency rules
 
@@ -41,6 +41,51 @@ on Tauri.
    that trait.
 7. `src-tauri` is the only crate allowed to know about all of the above. Keep
    logic out of it; put new behaviour in the crate that owns the concern.
+8. `frontend` is presentation only. It holds no business logic, no crypto and
+   no direct access to files, the database or Telegram. Every effect goes
+   through a Tauri command in `frontend/src/lib/ipc.ts`.
+
+## Frontend
+
+The UI is a React 18 + TypeScript (`strict`) + Vite 6 + Tailwind CSS app. It
+is laid out as pages (`frontend/src/pages`), reusable components
+(`components/`, with the explorer pieces under `components/explorer` and the
+settings sections under `components/settings`), hooks (`hooks/`) and plain
+helpers (`lib/`). Notable pieces: `App.tsx` routing and top-level state, the
+tray-driven `TopBar`, `UpdateBadge`, `VaultOverlay` (shown while the vault is
+locked), `Toaster`, and SVG charts in `components/charts.tsx`.
+
+Rules for the frontend:
+
+- **IPC contract.** `lib/ipc.ts` is the single place that calls
+  `invoke`. It wraps each Rust command in a typed function, drops `undefined`
+  arguments and normalises rejections to `Error` with a redacted message.
+  Components call `ipc.*`; they never call `invoke` themselves.
+- **Secrets.** `api_hash` is sent once through `ipc.accountSetApiId` and the
+  Rust side never returns it (`settings_get` and `settings_export` strip it).
+  Passwords passed to `vault_create`, `vault_unlock` and
+  `vault_change_password` are held in component state only for the duration
+  of the call.
+- **No new npm dependencies** without justification; the runtime dependencies
+  are `@tauri-apps/api`, the dialog and notification plugins, and `lucide-react`.
+
+The IPC surface mirrors the Tauri commands in `src-tauri/src/commands.rs`:
+
+| Group | Commands |
+|---|---|
+| Account | `account_status`, `account_set_api_id`, `account_request_code`, `account_sign_in`, `account_check_password`, `account_qr_start`, `account_qr_stop`, `account_logout`, `account_sessions`, `account_revoke_other_sessions` |
+| Vault | `vault_status`, `vault_create`, `vault_unlock`, `vault_lock`, `vault_change_password` |
+| Drive | `drive_list`, `drive_stat`, `drive_mkdir`, `drive_rename`, `drive_move`, `drive_copy`, `drive_delete`, `drive_restore`, `drive_favorite`, `drive_pin_offline`, `drive_search`, `drive_recent`, `drive_favorites`, `drive_offline`, `drive_conflicts`, `drive_resolve_conflict`, `drive_check_checksum`, `drive_duplicates`, `storage_overview` |
+| Transfers | `transfers_list`, `transfer_upload`, `transfer_download`, `transfer_pause`, `transfer_resume`, `transfer_cancel`, `transfer_retry`, `transfer_set_priority`, `transfers_clear_finished`, `transfers_speed_history` |
+| Cache | `cache_stats`, `cache_clear`, `cache_verify`, `cache_set_limit` |
+| Sync | `sync_status`, `sync_now`, `sync_rebuild_index`, `devices_remove` |
+| Mount | `mount_status`, `mount_drive`, `unmount_drive`, `mount_health` |
+| Settings | `settings_get`, `settings_set`, `autostart_set`, `settings_export`, `settings_import` |
+| Diagnostics and updates | `diag_report`, `app_info`, `update_check`, `update_install`, `preview_thumbnail` |
+
+(`build_sync_pub` in `commands.rs` is an internal helper and is not wrapped by
+the frontend.) The frontend has no unit tests yet; CI type-checks it via
+`npm run build` (`tsc && vite build`).
 
 ## Core traits
 

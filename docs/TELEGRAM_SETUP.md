@@ -21,31 +21,31 @@ Keep the `api_hash` private. Treat it like a password for the app identity.
 
 ## 2. How RustiDrive uses the credentials
 
-- `api_id` is entered in the app settings and stored in `settings.json`.
-- `api_hash` is **not** stored by the app and is not bundled in the binary.
-  The app reads it from the environment variable `RUSTIDRIVE_API_HASH` when it
-  needs it. Set it before starting RustiDrive:
-
-  | Platform | How |
-  |---|---|
-  | Windows | `setx RUSTIDRIVE_API_HASH your_api_hash` in a terminal, then start RustiDrive from a new window. For a portable build, a small `.cmd` launcher that sets the variable and starts the exe works too |
-  | Linux | `export RUSTIDRIVE_API_HASH=your_api_hash` in your shell profile, or prefix the launcher with the assignment |
-  | macOS | Launch from a terminal with the variable set, or set it in the LaunchAgent plist (`EnvironmentVariables`) if you use autostart |
-
-- The `api_hash` is sent to Telegram in exactly two calls:
-  `auth.exportLoginToken` (QR login, and the credential check when you save the
-  `api_id`) and `auth.sendCode` (phone-number login). It is never written to
-  settings, logs or diagnostics; the redaction filter replaces it with
+- Open **Settings, Storage** in the app and enter both values under
+  "Telegram API credentials". When you save, RustiDrive asks Telegram to
+  confirm the pair (`auth.exportLoginToken`; `API_ID_INVALID` means it is
+  wrong) and only then stores it.
+- `api_id` and `api_hash` are stored in `settings.json` in your per-user
+  config directory. The `api_hash` is never bundled with the app, never sent
+  back to the UI (the settings read and export commands strip it), and never
+  written to logs or diagnostics; the redaction filter replaces it with
   `REDACTED` if a library error ever echoes it.
-- Without the variable, login attempts fail with an "api_hash" error. The
-  credential check validates the shape first (32 hex characters) before any
-  network call.
+- The `api_hash` is sent to Telegram in exactly two calls:
+  `auth.exportLoginToken` (the credential check above, and QR login) and
+  `auth.sendCode` (phone-number login).
+- Entering the hash in the app is the normal path. The environment variable
+  `RUSTIDRIVE_API_HASH` is an optional override: when it is set and non-empty
+  it takes precedence over the stored value. It exists mainly for tests and
+  unattended setups; you do not need it to use the app.
+- The credential check validates the shape first (32 hex characters) before
+  any network call.
 
 ## 3. Sign in
 
-1. Start RustiDrive, open **Account**, enter the `api_id` and save. The app
-   checks the pair with Telegram (`API_ID_INVALID` means the pair is wrong).
-2. Choose one of:
+1. Start RustiDrive, open **Settings, Storage**, enter the `api_id` and
+   `api_hash` and save. The app checks the pair with Telegram
+   (`API_ID_INVALID` means the pair is wrong).
+2. Open **Settings, Telegram account** and choose one of:
    - **Phone code**: enter your phone number in international format, then the
      login code Telegram sends you (in the Telegram app, not by SMS if you have
      an active session).
@@ -100,8 +100,8 @@ The session file on disk grants full access to the Telegram account from the
 point of view of Telegram, not only to RustiDrive's channel.
 
 - To revoke RustiDrive and every other session except the current one, use
-  **Account, Terminate other sessions** in the app. This calls
-  `auth.resetAuthorizations`.
+  **Terminate other sessions** under **Settings, Telegram account** in the
+  app. This calls `auth.resetAuthorizations`.
 - To revoke a specific device, including this one: Telegram app, **Settings,
   Devices**, find "RustiDrive" (or the device name), and **Terminate session**.
   RustiDrive will then require a new login.

@@ -32,7 +32,7 @@ builds and tests.
 
 | Data | Windows | Linux | macOS | Notes |
 |---|---|---|---|---|
-| Settings | `%APPDATA%\RustiDrive\settings.json` | `$XDG_CONFIG_HOME/rustidrive/settings.json` | `~/Library/Application Support/RustiDrive/settings.json` | Includes your `api_id`, drive letter, limits, feature toggles. Never contains `api_hash`, phone number or password |
+| Settings | `%APPDATA%\RustiDrive\settings.json` | `$XDG_CONFIG_HOME/rustidrive/settings.json` | `~/Library/Application Support/RustiDrive/settings.json` | Includes your `api_id` and `api_hash` (entered in Settings, Storage), drive letter, limits, feature toggles. Never contains the phone number, the vault password or any master key. `settings_export` leaves the `api_hash` out; the `api_hash` is never sent back to the UI |
 | Telegram session | `%APPDATA%\RustiDrive\telegram-session.sqlite` | `$XDG_DATA_HOME/rustidrive/telegram-session.sqlite` | `~/Library/Application Support/RustiDrive/telegram-session.sqlite` | Auth key that grants access to the account. Owner-only permissions |
 | Metadata index | `%APPDATA%\RustiDrive\metadata.db` | `$XDG_DATA_HOME/rustidrive/metadata.db` | `~/Library/Application Support/RustiDrive/metadata.db` | File and folder names, sizes, mtimes, manifests, device list, transfer history |
 | Vault | `%APPDATA%\RustiDrive\vault.json` | `$XDG_DATA_HOME/rustidrive/vault.json` | `~/Library/Application Support/RustiDrive/vault.json` | Password-wrapped master key, KDF parameters |

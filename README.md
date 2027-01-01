@@ -8,6 +8,11 @@ Rust core does the work; the Tauri 2 shell is a thin desktop wrapper with a dark
 RustiDrive is not a hosted service. There is no RustiDrive server, account, or
 subscription. Your data goes from your machine to Telegram and back.
 
+The desktop UI is a React 18 + TypeScript (strict) + Vite 6 + Tailwind CSS app
+loaded by Tauri. It is presentation only: every piece of storage, sync,
+encryption and filesystem logic runs in Rust, and the UI talks to it through
+typed Tauri command wrappers.
+
 ## What it does
 
 - **Telegram storage backend.** Files are uploaded as document messages in a private
@@ -29,19 +34,27 @@ subscription. Your data goes from your machine to Telegram and back.
   uploads resume from the parts already confirmed.
 - **Local cache.** LRU cache with a size limit (default 2 GiB), pinned offline files,
   integrity verification and optional encryption of cached copies.
+- **Desktop app.** Home overview, a My Drive explorer with grid, list and
+  compact views, breadcrumbs, search with filters, multi-select, context menu,
+  a details panel and drag-and-drop upload; pages for Recent, Favorites,
+  Offline, Transfers (pause, resume, retry, cancel), Sync, Devices, Storage
+  Analytics and Help & Diagnostics; a Settings window with sections for
+  General, Appearance, Storage, Telegram account, Virtual drive, Sync,
+  Encryption, Cache, Transfers, Notifications, Privacy, Updates and Advanced;
+  tray-driven top bar, update badge, vault lock overlay and toast notifications.
 - **Image thumbnails.** PNG, JPEG, GIF, WebP and BMP only, with strict decode limits.
 - **Diagnostics and updates.** Redacted diagnostics export; optional update check
   against GitHub Releases.
 
 ## Screenshots
 
-<!-- TODO: add real screenshots here (main window, transfer queue, vault settings, virtual drive in Explorer). Do not ship placeholder images. -->
+<!-- TODO: add real screenshots here (main window, My Drive explorer, transfer queue, vault settings, virtual drive in Explorer). Do not ship placeholder images. -->
 
 ## Quick start
 
-You need a Telegram account and your own `api_id` / `api_hash` pair
-([docs/TELEGRAM_SETUP.md](docs/TELEGRAM_SETUP.md)). The `api_hash` is not bundled with
-the app; it is read from the `RUSTIDRIVE_API_HASH` environment variable at startup.
+You need a Telegram account and your own `api_id` / `api_hash` pair from
+[my.telegram.org](https://my.telegram.org) ([docs/TELEGRAM_SETUP.md](docs/TELEGRAM_SETUP.md)).
+RustiDrive does not bundle an application ID; you enter yours once in the app.
 
 ### Windows
 
@@ -50,8 +63,10 @@ the app; it is read from the `RUSTIDRIVE_API_HASH` environment variable at start
 2. Download `RustiDrive-Setup-x.y.z-x64.exe` from Releases and run it. The install is
    per-user and does not ask for administrator rights. A portable single-file build is
    also published.
-3. Set `RUSTIDRIVE_API_HASH`, start RustiDrive, sign in with your phone number and
-   confirm the code Telegram sends you.
+3. Start RustiDrive, open **Settings, Storage**, and enter the `api_id` and
+   `api_hash` you noted. RustiDrive checks the pair with Telegram before saving it.
+4. Go to **Settings, Telegram account**, sign in with your phone number and confirm
+   the code Telegram sends you.
 
 Details: [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md).
 
@@ -60,7 +75,8 @@ Details: [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md).
 1. Install `fuse3` (and allow `user_allow_other` if you want other users or sandboxed
    apps to see the mount).
 2. Run the AppImage, or install the `.deb` package.
-3. Set `RUSTIDRIVE_API_HASH`, start RustiDrive and sign in.
+3. Open **Settings, Storage**, enter your `api_id` and `api_hash`, then sign in under
+   **Settings, Telegram account**.
 
 Details: [docs/LINUX_SETUP.md](docs/LINUX_SETUP.md).
 
@@ -69,7 +85,8 @@ Details: [docs/LINUX_SETUP.md](docs/LINUX_SETUP.md).
 1. Install [macFUSE](https://macfuse.github.io/).
 2. Download the unsigned `RustiDrive-macos-unsigned.zip`, unpack it and open the app
    with Right-click, then Open (the build is not notarized).
-3. Set `RUSTIDRIVE_API_HASH`, start RustiDrive and sign in.
+3. Open **Settings, Storage**, enter your `api_id` and `api_hash`, then sign in under
+   **Settings, Telegram account**.
 
 Details: [docs/MACOS_SETUP.md](docs/MACOS_SETUP.md).
 
@@ -106,7 +123,7 @@ A Cargo workspace; the Tauri shell in `src-tauri` composes the crates.
 | `crates/diagnostics` | Redacted diagnostics report |
 | `crates/update-engine` | GitHub Releases update check and installer launch (Windows) |
 | `src-tauri` | Tauri 2 app: commands, state, tray, mount, shutdown |
-| `frontend` | Web UI loaded by Tauri |
+| `frontend` | React 18 + TypeScript + Vite web UI (presentation only); typed IPC wrappers in `frontend/src/lib/ipc.ts` |
 | `installer` | Inno Setup script for the Windows installer |
 | `scripts` | `check-version.mjs`, `make-icns.sh` |
 
@@ -119,15 +136,15 @@ Requires Rust stable (1.85 or newer), Node 20, and the platform dependencies lis
 
 ```sh
 npm ci --prefix frontend
-npm run build --prefix frontend
+npm run build --prefix frontend   # tsc && vite build, writes frontend/dist/
 cargo build --workspace
-cargo tauri build          # requires @tauri-apps/cli; see docs/BUILD.md
+cargo tauri build                 # requires @tauri-apps/cli; see docs/BUILD.md
 ```
 
-Status note: the Rust workspace builds and tests on its own today. The
-`frontend/` directory does not yet contain a package manifest, so the `npm`
-steps, `cargo tauri build` and the release bundles will not work until it does.
-See the "Frontend status" section of [docs/BUILD.md](docs/BUILD.md).
+The Rust workspace and the frontend build independently; `cargo tauri build`
+runs the frontend build itself through `beforeBuildCommand`. The frontend has
+not been compiled on every developer machine yet; CI builds it with the two
+`npm` commands above on each push.
 
 ## Testing
 
@@ -139,8 +156,9 @@ account is needed.
 cargo test --workspace
 ```
 
-CI runs this on Windows, Ubuntu and macOS for every push and pull request. There are
-no criterion benchmarks yet. Details: [docs/TESTING.md](docs/TESTING.md).
+CI runs this on Windows, Ubuntu and macOS for every push and pull request. The
+frontend has no unit tests yet; CI type-checks it as part of `npm run build`.
+There are no criterion benchmarks yet. Details: [docs/TESTING.md](docs/TESTING.md).
 
 ## Documentation
 

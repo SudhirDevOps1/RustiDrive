@@ -24,6 +24,13 @@ engine modules that drive several crates together. There is currently no
 empty) and no tests in `src-tauri`; the shell is thin and its logic lives in
 the crates.
 
+The frontend (`frontend/`) has **no unit tests yet**: there is no test runner
+in `frontend/package.json` and no `*.test.*` files. The only automated check it
+gets is type checking, because `npm run build` runs `tsc && vite build` and
+`tsconfig.json` has `strict` on. Adding a runner (Vitest with Testing Library)
+and tests for the explorer selection, IPC wrappers and settings forms is an
+open item.
+
 ### Mock providers
 
 - **`MemoryProvider`** (`rustidrive_storage-engine::memory`): stores parts in
@@ -64,9 +71,11 @@ There are currently **no tests in the tree that contact Telegram**, and CI
 never will. If you add one, keep it out of the default run:
 
 - Mark it `#[ignore]` so `cargo test --workspace` skips it.
-- Read credentials only from the environment:
-  `RUSTIDRIVE_API_ID` (integer) and `RUSTIDRIVE_API_HASH` (32 hex
-  characters). Skip, do not fail, when either is unset.
+- Read credentials from the environment so the test never depends on a saved
+  settings file: `RUSTIDRIVE_API_ID` (integer) and `RUSTIDRIVE_API_HASH` (32
+  hex characters). Skip, do not fail, when either is unset. (The app itself
+  takes `api_hash` from Settings; the environment variable is only an
+  override and the natural channel for tests.)
 - Use a dedicated test account and a channel whose name includes `test`, and
   delete what you upload.
 - Run explicitly: `cargo test -p rustidrive-telegram-provider -- --ignored`.
@@ -93,9 +102,9 @@ and manifest planning is on the roadmap.
 
 The release workflows (`windows-ci.yml`, `linux-release.yml`,
 `macos-release.yml`) run the same test suite before building on a `v*` tag.
-Note that the frontend build step in all of these needs
-`frontend/package.json` and `package-lock.json` to exist; see
-[BUILD.md](BUILD.md).
+Every CI job first builds the frontend with `npm ci --prefix frontend` and
+`npm run build --prefix frontend`, which is also the frontend's type check.
+See [BUILD.md](BUILD.md).
 
 ## Writing a new test
 

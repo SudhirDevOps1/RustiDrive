@@ -35,6 +35,14 @@ are merged and covered by tests.
   check; per-user Inno Setup installer; per-user autostart on all platforms.
 - CI on three operating systems with version-sync check; release workflows
   for Windows, Linux and macOS.
+- The web UI: a React 18 + TypeScript (strict) + Vite 6 + Tailwind app with a
+  Home overview, a My Drive explorer (grid, list and compact views,
+  breadcrumbs, search with filters, multi-select, context menu, details panel,
+  drag-and-drop upload), Recent, Favorites and Offline pages, Transfers
+  (pause, resume, retry, cancel, priority), Sync, Devices, Storage Analytics,
+  a sectioned Settings window and Help & Diagnostics; typed IPC wrappers in
+  `frontend/src/lib/ipc.ts`. It is built by CI on every push; it has not yet
+  been compiled on every developer machine and has no unit tests.
 - Documentation set (architecture, security, encryption format, privacy,
   platform setup, build, testing, troubleshooting).
 
@@ -42,14 +50,12 @@ are merged and covered by tests.
 
 These are often assumed to exist and do not:
 
-- The web UI itself. `frontend/` currently contains only an empty `src/`
-  directory; the Tauri shell, the commands it exposes and the Rust engines are
-  in place, but there is no frontend package yet, so `cargo tauri build` and
-  the release workflows cannot produce bundles today.
+- Frontend unit tests (no test runner is configured).
 - Lock on sleep. The setting is stored but has no effect yet (see below).
 - Criterion benchmarks.
 - Code signing (Windows) and notarization (macOS).
 - Live Telegram integration tests.
+- An updater on Linux and macOS.
 
 ## Planned
 

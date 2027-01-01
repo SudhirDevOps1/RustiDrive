@@ -56,8 +56,9 @@ patches. For how the pieces fit together, read [docs/ARCHITECTURE.md](docs/ARCHI
 ## Frontend conventions
 
 - TypeScript with `strict` enabled. No `any` unless it is isolated and commented.
-- Call the backend only through the Tauri command wrappers; do not reach into
-  Rust internals from UI components.
+- Call the backend only through the typed wrappers in
+  `frontend/src/lib/ipc.ts`; do not call `invoke` from components, and do not
+  reach into Rust internals from UI code.
 - Do not put secrets (`api_hash`, passwords, unlock keys) in component state
   longer than needed, in `localStorage`, or in console output.
 - Keep the UI themeable through the existing tokens; the default theme is dark

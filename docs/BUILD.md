@@ -20,30 +20,33 @@ Platform packages:
 
 No `rust-toolchain.toml` is pinned; CI uses the current stable toolchain.
 
-## Frontend status (read this first)
+## Frontend
 
-`src-tauri/tauri.conf.json` expects `frontend/package.json` to carry the
-application version and `frontend/src` to contain a Vite-style project with
-`dev` and `build` scripts, producing `frontend/dist/`. **At the time of
-writing the `frontend/` directory contains only an empty `src/` folder**: there
-is no `package.json`, no `package-lock.json` and no UI source. Consequences:
+`frontend/` is a React 18 + TypeScript (strict) + Vite 6 + Tailwind CSS 3.4
+app. `package.json` carries the application version (the Tauri config reads it
+from there) and two scripts that matter for building:
 
-- `cargo build --workspace` and `cargo test --workspace` work today for all
-  crates, including `src-tauri`, because the Rust side does not read the
-  frontend at compile time.
-- `npm ci --prefix frontend`, `npm run build --prefix frontend`,
-  `cargo tauri dev`, `cargo tauri build`, `node scripts/check-version.mjs`
-  and the release workflows will fail until the frontend package exists with a
-  `version` field that matches `Cargo.toml` and `installer/version.iss`.
+| Command | What it does |
+|---|---|
+| `npm ci --prefix frontend` | Installs exactly `frontend/package-lock.json` |
+| `npm run build --prefix frontend` | `tsc && vite build`: type-checks the whole app, then writes `frontend/dist/` |
+| `npm run typecheck --prefix frontend` | `tsc --noEmit` only, for a fast check while editing |
+| `npm run dev --prefix frontend` | Vite dev server on port 1420; used by `cargo tauri dev` |
 
-The commands below are the intended ones and are exactly what CI runs.
+The frontend depends on `@tauri-apps/api` and the dialog and notification
+plugins (the only bridge to Rust) and on `lucide-react` for icons. It has not
+been compiled on every developer machine yet; CI builds it with the first two
+commands on every push and pull request, so a green CI run is the reference
+for "it builds".
+
+The commands below are exactly what CI runs.
 
 ## Build commands
 
 ```sh
 # 1. Frontend (required for the Tauri shell and the release bundles)
 npm ci --prefix frontend
-npm run build --prefix frontend          # writes frontend/dist/
+npm run build --prefix frontend          # tsc && vite build, writes frontend/dist/
 
 # 2. Rust workspace: all crates, debug build
 cargo build --workspace
@@ -58,7 +61,10 @@ cargo build --release -p rustidrive        # Windows portable executable
 ```
 
 `cargo tauri build` runs `beforeBuildCommand` (`npm --prefix ../frontend run build`)
-itself, so step 1 is redundant for that command but useful on its own.
+itself, so step 1 is redundant for that command but useful on its own. For
+iterating on the UI with hot reload use `cargo tauri dev`, which runs
+`npm --prefix ../frontend run dev` and points the window at
+`http://localhost:1420`.
 
 Release profile (`[profile.release]` in `Cargo.toml`) enables LTO and
 `codegen-units = 1`; expect a long first build.

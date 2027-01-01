@@ -16,9 +16,9 @@
 2. Download `RustiDrive-Setup-x.y.z-x64.exe` from the Releases page and run it.
 3. Keep **Start automatically when Windows starts** selected if you want the
    drive available after sign-in. A desktop icon is optional.
-4. Set the `RUSTIDRIVE_API_HASH` environment variable
-   ([TELEGRAM_SETUP.md](TELEGRAM_SETUP.md), step 2), start RustiDrive from the
-   Start menu and sign in.
+4. Start RustiDrive from the Start menu, open **Settings, Storage** and enter
+   the `api_id` and `api_hash` you noted. Then sign in under **Settings,
+   Telegram account**.
 
 The installer places a single `rustidrive.exe` under
 `%LOCALAPPDATA%\Programs\RustiDrive`, writes no services and no drivers, and

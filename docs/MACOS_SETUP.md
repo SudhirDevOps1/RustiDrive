@@ -21,16 +21,9 @@ Releases page.
    (including the kernel-extension approval step on Apple Silicon).
 2. Download `RustiDrive-macos-unsigned.zip` from Releases and unpack it. Move
    `RustiDrive.app` to `/Applications` if you like.
-3. Set `RUSTIDRIVE_API_HASH` before launching. The simplest way is to start it
-   from a terminal:
-
-   ```sh
-   export RUSTIDRIVE_API_HASH=your_api_hash
-   open -a RustiDrive
-   ```
-
-   Alternatively add an `EnvironmentVariables` dictionary to the LaunchAgent
-   plist described below.
+3. Open RustiDrive, go to **Settings, Storage**, and enter the `api_id` and
+   `api_hash` from my.telegram.org. Then sign in under **Settings, Telegram
+   account**. No environment variables are required.
 
 ## Gatekeeper
 
@@ -62,9 +55,7 @@ signing and notarization are on the roadmap.
 
 The in-app toggle writes
 `~/Library/LaunchAgents/<bundle id>.plist` with `RunAtLoad` and `--minimized`,
-so the app starts at login without a window. The agent inherits the environment
-only if you set `RUSTIDRIVE_API_HASH` in it; otherwise sign-in-related calls
-fail until the variable is available to the running process.
+so the app starts at login without a window.
 
 ## Limitations
 
