@@ -16,7 +16,8 @@ are merged and covered by tests.
   key, XChaCha20-Poly1305 1 MiB chunk format (RDF1 v1) with header-bound AAD,
   optional AES-256-GCM name encryption with HMAC blind index, optional cache
   encryption, password change as a re-wrap.
-- Virtual drive on Windows (WinFsp), Linux (FUSE 3) and macOS (macFUSE) with
+- Virtual drive on Windows (WinFsp; a FUSE adapter for Linux and macOS is in
+  the tree but not built) with
   ranged reads, write-through via staging files, rename and delete with
   tombstones.
 - Transfer queue: bounded concurrency, priorities, upload and download rate
@@ -32,9 +33,8 @@ are merged and covered by tests.
 - Image thumbnails (PNG, JPEG, GIF, WebP, BMP) with strict decode limits.
 - Redacted logging and diagnostics export.
 - GitHub Releases updater on Windows with trusted-URL guard and PE header
-  check; per-user Inno Setup installer; per-user autostart on all platforms.
-- CI on three operating systems with version-sync check; release workflows
-  for Windows, Linux and macOS.
+  check; per-user Inno Setup installer; per-user autostart (HKCU Run key).
+- Windows CI with version-sync check; Windows release workflow.
 - The web UI: a React 18 + TypeScript (strict) + Vite 6 + Tailwind app with a
   Home overview, a My Drive explorer (grid, list and compact views,
   breadcrumbs, search with filters, multi-select, context menu, details panel,
@@ -53,9 +53,9 @@ These are often assumed to exist and do not:
 - Frontend unit tests (no test runner is configured).
 - Lock on sleep. The setting is stored but has no effect yet (see below).
 - Criterion benchmarks.
-- Code signing (Windows) and notarization (macOS).
+- Code signing (Windows).
 - Live Telegram integration tests.
-- An updater on Linux and macOS.
+- Linux and macOS builds (not planned for the 1.x series).
 
 ## Planned
 
@@ -70,8 +70,7 @@ These are often assumed to exist and do not:
   an unmounted cache never holds plaintext.
 - **Lock-on-sleep detection.** `lock_on_sleep` is a setting today but nothing
   reads it: `platform::power` only reports battery state. Wire sleep and resume
-  signals (Windows power events, logind `PrepareForSleep`, macOS
-  `NSWorkspaceDidWakeNotification`) to lock the vault on sleep.
+  signals (Windows power events) to lock the vault on sleep.
 - **Criterion benchmarks** for encryption throughput, ranged decryption,
   manifest planning and cache eviction, so regressions are visible.
 - **Parallel chunk upload within a part** where Telegram allows it.
@@ -91,10 +90,10 @@ These are often assumed to exist and do not:
 
 ### Distribution
 
-- **Code signing** for Windows (Authenticode) and **notarization** for macOS so
-  SmartScreen and Gatekeeper warnings disappear and the updater can verify a
-  signature instead of only an `MZ` header.
-- **Updater on Linux and macOS** (AppImage replacement, signed `.app` swap).
+- **Code signing** for Windows (Authenticode) so SmartScreen warnings disappear
+  and the updater can verify a signature instead of only an `MZ` header.
+- **Linux and macOS builds** on top of the FUSE adapter in the tree (not planned
+  for the 1.x series).
 - **Reproducible builds**: pinned toolchain and documented bundle steps.
 
 ### Hardening

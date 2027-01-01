@@ -3,7 +3,7 @@
 
 RustiDrive is a private cloud drive for the desktop. It stores your files in a private
 Telegram channel that only your account can reach, and presents them as a real drive
-(`T:` on Windows, `~/RustiDrive` on Linux and macOS) plus a file manager window. The
+(`T:` on Windows) plus a file manager window. The
 Rust core does the work; the Tauri 2 shell is a thin desktop wrapper with a dark UI.
 
 RustiDrive is not a hosted service. There is no RustiDrive server, account, or
@@ -19,8 +19,7 @@ typed Tauri command wrappers.
 - **Telegram storage backend.** Files are uploaded as document messages in a private
   channel you own, in resumable 512 KiB parts. See [docs/TELEGRAM_SETUP.md](docs/TELEGRAM_SETUP.md)
   for the real per-file limits (Telegram is a transport, not unlimited storage).
-- **Virtual drive.** A mounted drive letter or mount point backed by FUSE (Linux, macOS)
-  or WinFsp (Windows). Files open in normal applications; reads are ranged so only the
+- **Virtual drive.** A mounted drive letter backed by WinFsp (Windows). Files open in normal applications; reads are ranged so only the
   needed parts are fetched.
 - **File manager.** Browse, search, rename, move, copy, delete, restore from the
   trash (tombstones), favorites, recent files, offline pins, duplicate finder, conflict
@@ -71,25 +70,11 @@ RustiDrive does not bundle an application ID; you enter yours once in the app.
 
 Details: [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md).
 
-### Linux
+### Linux and macOS
 
-1. Install `fuse3` (and allow `user_allow_other` if you want other users or sandboxed
-   apps to see the mount).
-2. Run the AppImage, or install the `.deb` package.
-3. Open **Settings, Storage**, enter your `api_id` and `api_hash`, then sign in under
-   **Settings, Telegram account**.
-
-Details: [docs/LINUX_SETUP.md](docs/LINUX_SETUP.md).
-
-### macOS
-
-1. Install [macFUSE](https://macfuse.github.io/).
-2. Download the unsigned `RustiDrive-macos-unsigned.zip`, unpack it and open the app
-   with Right-click, then Open (the build is not notarized).
-3. Open **Settings, Storage**, enter your `api_id` and `api_hash`, then sign in under
-   **Settings, Telegram account**.
-
-Details: [docs/MACOS_SETUP.md](docs/MACOS_SETUP.md).
+Not supported. There are no builds, the CI does not run on these systems and the
+in-app updater does not exist there. A FUSE adapter (`crates/filesystem/src/fuse.rs`)
+stays in the source tree for a future port, but it is not compiled by CI or released.
 
 ## Security
 
@@ -157,7 +142,7 @@ account is needed.
 cargo test --workspace
 ```
 
-CI runs this on Windows, Ubuntu and macOS for every push and pull request. The
+CI runs this on Windows for every push and pull request. The
 frontend has no unit tests yet; CI type-checks it as part of `npm run build`.
 There are no criterion benchmarks yet. Details: [docs/TESTING.md](docs/TESTING.md).
 
@@ -168,7 +153,7 @@ There are no criterion benchmarks yet. Details: [docs/TESTING.md](docs/TESTING.m
 - [Encryption format](docs/ENCRYPTION.md)
 - [Privacy](docs/PRIVACY.md)
 - [Telegram setup and limits](docs/TELEGRAM_SETUP.md)
-- [Windows](docs/WINDOWS_SETUP.md), [Linux](docs/LINUX_SETUP.md), [macOS](docs/MACOS_SETUP.md)
+- [Windows setup](docs/WINDOWS_SETUP.md)
 - [Build and release](docs/BUILD.md)
 - [Testing](docs/TESTING.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)

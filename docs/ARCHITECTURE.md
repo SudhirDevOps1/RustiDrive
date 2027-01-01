@@ -266,10 +266,9 @@ yet" for a brand-new file).
   limit the cache can grow past it and the UI reports that.
 - **Thumbnails.** Decoding is refused above 8192 px per side or a 256 MiB
   allocation, and output is bounded to a 256 px edge by default.
-- **Filesystem callbacks.** On Linux and macOS each FUSE callback dispatches
-  onto the Tokio runtime and replies asynchronously. On Windows the WinFsp
-  adapter blocks a WinFsp dispatcher thread per callback; WinFsp bounds that
-  pool, which is what bounds in-flight work. See trade-offs below.
+- **Filesystem callbacks.** The WinFsp adapter blocks a WinFsp dispatcher thread
+  per callback while it waits on the Tokio runtime; WinFsp bounds that pool,
+  which is what bounds in-flight work. See trade-offs below.
 
 ## Why grammers instead of TDLib FFI
 
@@ -293,9 +292,9 @@ transfer engine and flood gate.
 
 ## Why fuser and winfsp-rs
 
-- **`fuser`** is the maintained Rust binding to libfuse, used on Linux (FUSE 3)
-  and macOS (macFUSE). `fuser::spawn_mount` runs the session on a background
-  thread and the `BackgroundSession` handle unmounts on drop, which fits the
+- **`fuser`** is the maintained Rust binding to libfuse. RustiDrive is
+  Windows-only; the FUSE adapter (`crates/filesystem/src/fuse.rs`) is kept for a
+  future Linux/macOS port and is not part of the Windows build.
   `MountedFs` lifetime model.
 - **`winfsp-rs`** wraps WinFsp, the de facto user-mode filesystem driver for
   Windows. The WinFsp `FileSystemHost` dispatches callbacks on its own bounded

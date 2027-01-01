@@ -85,23 +85,21 @@ Never commit a session file, a real `api_hash` or a phone number.
 ## Benchmarks
 
 RustiDrive has **no benchmarks yet**. No crate depends on `criterion` and no
-`benches/` directory exists. The CI step "Benchmarks compile"
-(`cargo test --workspace --benches --no-run`) is in place so that adding a
-benchmark target does not need a workflow change; today it compiles nothing
-extra. Adding criterion benchmarks for encryption throughput, cache eviction
-and manifest planning is on the roadmap.
+`benches/` directory exists yet; adding criterion benchmarks for encryption
+throughput, cache eviction and manifest planning is on the roadmap.
 
 ## CI matrix
 
 `ci.yml` runs on pushes to `main` and on pull requests:
 
-1. `version-sync` (Ubuntu): `node scripts/check-version.mjs`.
-2. `rust` on `windows-latest`, `ubuntu-24.04`, `macos-latest`: builds the
-   frontend, `cargo build --workspace --all-targets`, `cargo test
-   --workspace --no-fail-fast`, plus the benchmark compile check on Linux.
+1. `version-sync` (Windows): `node scripts/check-version.mjs`.
+2. `frontend` (Windows): `npm ci` and `npm run build`.
+3. `rust` (Windows): `cargo check --all-targets` per crate, then
+   `cargo build --workspace --all-targets` and `cargo test --workspace
+   --no-fail-fast`.
 
-The release workflows (`windows-ci.yml`, `linux-release.yml`,
-`macos-release.yml`) run the same test suite before building on a `v*` tag.
+The release workflow (`windows-ci.yml`) runs the same test suite before
+building on a `v*` tag. Windows is the only CI platform.
 Every CI job first builds the frontend with `npm ci --prefix frontend` and
 `npm run build --prefix frontend`, which is also the frontend's type check.
 See [BUILD.md](BUILD.md).
