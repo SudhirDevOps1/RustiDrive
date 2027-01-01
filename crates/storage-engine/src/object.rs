@@ -106,7 +106,7 @@ impl ObjectStore {
                     skip_source -= rustidrive_encryption::format::HEADER_LEN as u64;
                     Box::new(body) as Box<dyn AsyncRead + Unpin + Send>
                 } else {
-                    Box::new(h.encode().to_vec().as_slice().chain(body)) as Box<dyn AsyncRead + Unpin + Send>
+                    Box::new(tokio::io::Cursor::new(h.encode().to_vec()).chain(body)) as Box<dyn AsyncRead + Unpin + Send>
                 }
             }
             _ => Box::new(src) as Box<dyn AsyncRead + Unpin + Send>,
