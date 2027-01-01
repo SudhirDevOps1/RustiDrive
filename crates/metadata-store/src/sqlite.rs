@@ -379,7 +379,7 @@ impl MetadataRepository for SqliteRepository {
         }
         if let Some(ext) = &filters.extension {
             sql.push_str(" AND name LIKE ?");
-            args.push(Box::new(format!("%.{}", ext.trim_start_matches('.')))));
+            args.push(Box::new(format!("%.{}", ext.trim_start_matches('.'))));
         }
         if filters.favorites_only {
             sql.push_str(" AND favorite=1");
