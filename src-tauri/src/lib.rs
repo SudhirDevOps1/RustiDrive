@@ -119,8 +119,11 @@ pub fn run() {
                 runtime.spawn(async move {
                     let _ = tokio::time::sleep(std::time::Duration::from_millis(800)).await;
                     let s = h.state::<AppState>();
-                    let backend = Arc::new(rustidrive_filesystem::backend::DriveBackend::new(s.repo.clone(), s.store.read().expect("store").clone(), s.transfers.clone(), s.cache.read().expect("cache").clone(), state::key_source(&s.key), s.device.id.clone()));
-                    match mount::mount_backend(backend, &s.settings.read().expect("settings").clone()).await {
+                    let store = s.store.read().expect("store").clone();
+                    let cache = s.cache.read().expect("cache").clone();
+                    let settings = s.settings.read().expect("settings").clone();
+                    let backend = Arc::new(rustidrive_filesystem::backend::DriveBackend::new(s.repo.clone(), store, s.transfers.clone(), cache, state::key_source(&s.key), s.device.id.clone()));
+                    match mount::mount_backend(backend, &settings).await {
                         Ok(fs) => {
                             *s.mount.lock().expect("mount") = Some(fs);
                         }
