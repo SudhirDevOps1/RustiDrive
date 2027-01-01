@@ -10,8 +10,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  version-sync:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/check-version.mjs
+
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,28 +27,9 @@ jobs:
       - run: npm ci --prefix frontend
       - run: npm run build --prefix frontend
 
-  version-sync:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - name: Version strings are identical everywhere
-        run: node scripts/check-version.mjs
-
   rust:
     needs: version-sync
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            name: windows
-          - os: ubuntu-24.04
-            name: linux
-          - os: macos-latest
-            name: macos
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -48,11 +37,6 @@ jobs:
         with: { workspaces: ". -> target" }
       - uses: actions/setup-node@v4
         with: { node-version: 20, cache: npm, cache-dependency-path: frontend/package-lock.json }
-      - name: Linux system dependencies (Tauri + WebKitGTK)
-        if: matrix.name == 'linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libfuse3-dev fuse3 pkg-config
       - name: Build frontend (placeholder on failure so Rust diagnostics still surface)
         shell: bash
         run: |
@@ -67,8 +51,7 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: Workspace compiles (all targets)
+        run: cargo build --workspace --all-targets
       - name: Unit and integration tests
         run: cargo test --workspace --no-fail-fast
-      - name: Benchmarks compile
-        if: matrix.name == 'linux'
-        run: cargo test --workspace --benches --no-run

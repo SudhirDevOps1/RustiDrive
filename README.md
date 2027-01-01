@@ -1,4 +1,5 @@
 # RustiDrive
+> **Windows is the supported platform.** RustiDrive ships as a Windows installer and a portable `.exe` (Windows 10/11 x64). The FUSE (Linux/macOS) adapter remains in the source tree but is not built, tested or released.
 
 RustiDrive is a private cloud drive for the desktop. It stores your files in a private
 Telegram channel that only your account can reach, and presents them as a real drive
