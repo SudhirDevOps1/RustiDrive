@@ -293,7 +293,7 @@ fn read_exact_poll<R: AsyncRead + Unpin>(inner: &mut R, cx: &mut Context<'_>, bu
     let mut filled = 0;
     while filled < buf.len() {
         let mut rb = tokio::io::ReadBuf::new(&mut buf[filled..]);
-        ready!(Pin::new(inner).poll_read(cx, &mut rb))?;
+        ready!(Pin::new(&mut *inner).poll_read(cx, &mut rb))?;
         let got = rb.filled().len();
         if got == 0 {
             return Poll::Ready(Err(io::Error::new(io::ErrorKind::UnexpectedEof, "encrypted stream truncated")));

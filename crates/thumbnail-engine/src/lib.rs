@@ -21,7 +21,7 @@ pub fn is_previewable(name: &str) -> bool {
 
 /// Decodes `bytes` under strict limits and writes a JPEG thumbnail of at most `edge` px.
 pub fn make_thumbnail(bytes: &[u8], edge: u32) -> Result<Vec<u8>> {
-    let reader = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| map_err(e))?;
+    let reader = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| RustDriveError::InvalidArgument(format!("cannot read image: {e}")))?;
     let mut reader = reader;
     let mut limits = Limits::default();
     limits.max_image_width = Some(MAX_DIMENSION);
