@@ -124,12 +124,13 @@ impl VirtualFilesystem for DriveBackend {
         if !dir.is_dir() {
             return Err(RustDriveError::InvalidArgument("not a directory".into()));
         }
-        Ok(self.repo.children(dir.id).await?.into_iter().map(|n| EntryInfo { name: n.name, is_dir: n.is_dir(), size: n.size, mtime_ms: n.mtime }).collect())
+        Ok(self.repo.children(dir.id).await?.into_iter().map(|n| { let is_dir = n.is_dir(); let size = n.size; let mtime_ms = n.mtime; EntryInfo { name: n.name, is_dir, size, mtime_ms } }).collect())
     }
 
     async fn read_at(&self, path: &str, offset: u64, len: u64) -> Result<Vec<u8>> {
-        if let Some(h) = self.dirty.lock().expect("dirty").get(path) {
-            let mut f = tokio::fs::File::open(&h.staging).await?;
+        let staging = self.dirty.lock().expect("dirty").get(path).map(|h| h.staging.clone());
+        if let Some(staging) = staging {
+            let mut f = tokio::fs::File::open(&staging).await?;
             f.seek(std::io::SeekFrom::Start(offset)).await?;
             let mut buf = vec![0u8; len.min(16 * 1024 * 1024) as usize];
             let n = f.read(&mut buf).await?;
@@ -185,12 +186,15 @@ impl VirtualFilesystem for DriveBackend {
     }
 
     async fn write_at(&self, path: &str, offset: u64, data: &[u8]) -> Result<u32> {
-        let mut dirty = self.dirty.lock().expect("dirty");
-        let h = dirty.get_mut(path).ok_or_else(|| RustDriveError::NotFound("file is not open for writing".into()))?;
-        let mut f = tokio::fs::OpenOptions::new().write(true).open(&h.staging).await?;
+        let staging = {
+            let mut dirty = self.dirty.lock().expect("dirty");
+            let h = dirty.get_mut(path).ok_or_else(|| RustDriveError::NotFound("file is not open for writing".into()))?;
+            h.written = true;
+            h.staging.clone()
+        };
+        let mut f = tokio::fs::OpenOptions::new().write(true).open(&staging).await?;
         f.seek(std::io::SeekFrom::Start(offset)).await?;
         f.write_all(data).await?;
-        h.written = true;
         Ok(data.len() as u32)
     }
 
@@ -279,7 +283,7 @@ impl VirtualFilesystem for DriveBackend {
 mod tests {
     use super::*;
     use rustidrive_metadata_store::SqliteRepository;
-    use rustidrive_storage_engine::MemoryProvider;
+    use rustidrive_storage_engine::memory::MemoryProvider;
 
     async fn backend() -> (DriveBackend, Arc<SqliteRepository>, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();

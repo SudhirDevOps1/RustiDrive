@@ -17,6 +17,7 @@ use winfsp::host::{FileSystemHost, VolumeParams};
 use winfsp::U16CStr;
 
 use crate::backend::DriveBackend;
+use crate::VirtualFilesystem;
 use crate::{MountStatus, MountedFs, SharedBackend};
 
 const FILE_ATTRIBUTE_READONLY: u32 = 0x1;
@@ -37,7 +38,7 @@ pub struct WinFs {
 }
 
 fn to_path(name: &U16CStr) -> String {
-    let s: Vec<u16> = name.as_unchanged_slice().to_vec();
+    let s: Vec<u16> = name.as_slice().to_vec();
     let s = String::from_utf16_lossy(&s);
     let s = s.replace('\\', "/");
     if s.starts_with('/') {
@@ -301,7 +302,7 @@ pub fn mount(backend: SharedBackend, letter: &str) -> Result<MountedFs> {
     let mut host = FileSystemHost::new(params, WinFs::new(Arc::clone(&backend))).map_err(|e| RustDriveError::Mount(format!("WinFsp could not start: {e}")))?;
     let mount_point = format!("{letter}:");
     host.mount(mount_point.as_str()).map_err(|e| RustDriveError::Mount(format!("could not mount {mount_point}: {e}")))?;
-    host.start().map_err(|e| RustDriveError::Mount(format!("WinFsp dispatcher failed: {e}")))?;
+    winfsp::host::FileSystemHost::<WinFs, winfsp::host::FineGuard>::start(&mut host).map_err(|e| RustDriveError::Mount(format!("WinFsp dispatcher failed: {e}")))?;
     Ok(MountedFs { win: Some(Mutex::new(WinMount { host: Some(host) })), status: MountStatus { mounted: true, mount_point: format!("{mount_point}\\"), backend: "winfsp".into(), error: None } })
 }
 
@@ -317,7 +318,7 @@ mod tests {
     #[test]
     fn paths_convert() {
         let wide: Vec<u16> = "\\Docs\\a.txt".encode_utf16().collect();
-        let c = U16CString::from_unchanged(wide);
+        let c = winfsp::U16CString::from_unchanged(wide);
         assert_eq!(to_path(&c), "/Docs/a.txt");
     }
 
