@@ -99,7 +99,7 @@ pub fn run() {
             commands::mount_health,
             commands::preview_thumbnail,
         ])
-        .setup(|app| {
+        .setup(move |app| {
             let handle = app.handle().clone();
             let state = rt_handle.block_on(AppState::bootstrap())?;
             let settings = state.settings.read().expect("settings").clone();
