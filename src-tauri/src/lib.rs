@@ -20,6 +20,7 @@ use state::AppState;
 pub fn run() {
     let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio runtime");
     let _guard = runtime.enter();
+    let rt_handle = runtime.handle().clone();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -100,11 +101,11 @@ pub fn run() {
         ])
         .setup(|app| {
             let handle = app.handle().clone();
-            let state = runtime.block_on(AppState::bootstrap())?;
+            let state = rt_handle.block_on(AppState::bootstrap())?;
             let settings = state.settings.read().expect("settings").clone();
             let min = rustidrive_platform::cli::wants_minimized() || settings.start_minimized;
             app.manage(state);
-            runtime.spawn(background_tasks(handle.clone()));
+            rt_handle.spawn(background_tasks(handle.clone()));
             tray::build(app.handle())?;
             if let Some(w) = app.get_webview_window("main") {
                 if min && settings.close_to_tray {
