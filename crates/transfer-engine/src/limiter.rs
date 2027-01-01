@@ -6,6 +6,7 @@
 
 use std::io;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::future::Future;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -192,7 +193,7 @@ impl StorageProvider for ThrottledProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustidrive_storage_engine::MemoryProvider;
+    use rustidrive_storage_engine::memory::MemoryProvider;
 
     #[tokio::test(start_paused = true)]
     async fn limiter_delays_when_capped() {

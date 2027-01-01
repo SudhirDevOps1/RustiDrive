@@ -144,7 +144,7 @@ impl SyncEngine {
                 }
                 Ok(())
             }
-            Action::ApplyRemote(e) | Action::ConflictCopy { remote: e, .. } => self.upsert_from_entry(e).await,
+            Action::ApplyRemote(e) | Action::ConflictCopy { remote: e, .. } => self.upsert_from_entry(e).await.map(|_| ()),
         }
     }
 
@@ -258,7 +258,7 @@ impl SyncEngine {
     }
 
     /// Publishes `snap` as the new remote index and removes the superseded blob.
-    async fn publish(&self, snap: &IndexSnapshot, _previous: &Option<IndexSnapshot>) -> Result<()> {
+    async fn publish(&self, snap: &IndexSnapshot, _previous: Option<&IndexSnapshot>) -> Result<()> {
         let old = self.store.provider().find_latest_tagged(INDEX_TAG).await.ok().flatten();
         let bytes = self.serialize(snap)?;
         let new_part = self.store.provider().put_blob(&bytes, &format!("rustidrive-index-r{}.json", snap.revision), INDEX_TAG).await?;
@@ -295,7 +295,7 @@ impl SyncEngine {
 mod tests {
     use super::*;
     use rustidrive_metadata_store::SqliteRepository;
-    use rustidrive_storage_engine::MemoryProvider;
+    use rustidrive_storage_engine::memory::MemoryProvider;
 
     struct Ctx {
         repo: Arc<SqliteRepository>,

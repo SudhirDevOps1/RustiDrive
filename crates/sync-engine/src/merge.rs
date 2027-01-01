@@ -3,7 +3,7 @@
 use rustidrive_metadata_store::Device;
 use serde::{Deserialize, Serialize};
 
-use crate::snapshot::IndexEntry;
+use crate::snapshot::{IndexEntry, IndexSnapshot};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

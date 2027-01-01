@@ -17,6 +17,8 @@ async-trait = { workspace = true }
 tracing = { workspace = true }
 rand = { workspace = true }
 blake3 = { workspace = true }
+serde = { workspace = true }
+chrono = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

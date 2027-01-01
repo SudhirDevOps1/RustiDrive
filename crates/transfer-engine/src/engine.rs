@@ -14,6 +14,8 @@ use tokio::sync::{broadcast, Notify};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
+use crate::limiter::RateLimiter;
+
 /// Maximum consecutive failures before a transfer is marked failed.
 pub const MAX_ATTEMPTS: u32 = 5;
 /// Backoff base and cap (seconds): 2, 4, 8, 16, capped at 60.
@@ -168,7 +170,7 @@ impl TransferEngine {
                 let (rel_dir, _) = rel.rsplit_once('/').unwrap_or(("", rel));
                 let target_dir = base.join(rel_dir);
                 tokio::fs::create_dir_all(&target_dir).await?;
-                created.push(self.enqueue_download(&p, &target_dir.to_string_lossy(), priority).await?);
+                created.push(Box::pin(self.enqueue_download(&p, &target_dir.to_string_lossy(), priority)).await?);
             }
             return created.pop().ok_or_else(|| RustDriveError::InvalidArgument("folder is empty".into()));
         }
@@ -188,7 +190,7 @@ impl TransferEngine {
             return if n.is_dir() { Ok(n) } else { Err(RustDriveError::Conflict(format!("{path} is a file"))) };
         }
         let parent_path = rustidrive_metadata_store::parent_path(path);
-        let parent = self.ensure_remote_folder(&parent_path).await?;
+        let parent = Box::pin(self.ensure_remote_folder(&parent_path)).await?;
         let name = rustidrive_metadata_store::base_name(path);
         if !rustidrive_metadata_store::is_valid_name(&name) {
             return Err(RustDriveError::InvalidArgument(format!("invalid folder name {name:?}")));
@@ -206,7 +208,7 @@ impl TransferEngine {
             return Ok(n);
         }
         let parent_path = rustidrive_metadata_store::parent_path(path);
-        let parent = self.ensure_remote_folder(&parent_path).await?;
+        let parent = Box::pin(self.ensure_remote_folder(&parent_path)).await?;
         let name = rustidrive_metadata_store::base_name(path);
         if !rustidrive_metadata_store::is_valid_name(&name) {
             return Err(RustDriveError::InvalidArgument(format!("invalid file name {name:?}")));
@@ -369,7 +371,7 @@ impl TransferEngine {
                 let speed = match last.get(&id) {
                     Some((prev_done, prev_at)) => {
                         let dt = now.duration_since(*prev_at).as_secs_f64();
-                        if dt > 0.0 { ((*done).saturating_sub(*prev_done) as f64 / dt) as u64 } else { 0 }
+                        if dt > 0.0 { (done.saturating_sub(*prev_done) as f64 / dt) as u64 } else { 0 }
                     }
                     None => 0,
                 };
@@ -503,8 +505,8 @@ impl TransferEngine {
             let m = partial.clone();
             tokio::spawn(async move {
                 if let Ok(Some(mut rec)) = repo.transfer(&id).await {
-                    rec.manifest = Some(m);
                     rec.bytes_done = m.stored_len();
+                    rec.manifest = Some(m);
                     let _ = repo.update_transfer(&rec).await;
                 }
             });
@@ -543,7 +545,6 @@ impl TransferEngine {
         let mut file = tokio::fs::File::create(&tmp).await?;
         let key = (self.key)();
         self.store.download(&manifest, key.as_ref(), &mut file).await?;
-        file.flush().await?;
         file.sync_all().await?;
         drop(file);
         let got = tokio::fs::metadata(&tmp).await?.len();
@@ -625,7 +626,7 @@ pub fn unique_local_path(dir: &Path, name: &str) -> Result<PathBuf> {
 mod tests {
     use super::*;
     use rustidrive_metadata_store::SqliteRepository;
-    use rustidrive_storage_engine::MemoryProvider;
+    use rustidrive_storage_engine::memory::MemoryProvider;
 
     async fn setup() -> (Arc<TransferEngine>, Arc<SqliteRepository>, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
