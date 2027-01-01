@@ -607,7 +607,8 @@ impl MetadataRepository for SqliteRepository {
     async fn unsynced_changes(&self) -> Result<Vec<ChangeRecord>> {
         let c = lock(&self.conn)?;
         let mut stmt = c.prepare("SELECT seq,node_id,op,at,synced FROM changes WHERE synced=0 ORDER BY seq").map_err(db)?;
-        Ok(stmt.query_map([], |r| Ok(ChangeRecord { seq: r.get(0)?, node_id: r.get(1)?, op: r.get(2)?, at: r.get(3)?, synced: r.get::<_, i64>(4)? != 0 })).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([], |r| Ok(ChangeRecord { seq: r.get(0)?, node_id: r.get(1)?, op: r.get(2)?, at: r.get(3)?, synced: r.get::<_, i64>(4)? != 0 })).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn mark_changes_synced(&self, up_to_seq: i64) -> Result<u64> {
@@ -629,7 +630,8 @@ impl MetadataRepository for SqliteRepository {
         let c = lock(&self.conn)?;
         let since = (chrono::Local::now() - chrono::Duration::days(days as i64)).format("%Y-%m-%d").to_string();
         let mut stmt = c.prepare("SELECT day, COALESCE(SUM(CASE WHEN kind='upload' THEN bytes ELSE 0 END),0), COALESCE(SUM(CASE WHEN kind='download' THEN bytes ELSE 0 END),0), COALESCE(SUM(files),0) FROM analytics WHERE day>=?1 GROUP BY day ORDER BY day").map_err(db)?;
-        Ok(stmt.query_map([since], |r| Ok(AnalyticsRow { day: r.get(0)?, upload_bytes: r.get::<_, i64>(1)? as u64, download_bytes: r.get::<_, i64>(2)? as u64, files: r.get::<_, i64>(3)? as u64 })).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?)
+        let rows = stmt.query_map([since], |r| Ok(AnalyticsRow { day: r.get(0)?, upload_bytes: r.get::<_, i64>(1)? as u64, download_bytes: r.get::<_, i64>(2)? as u64, files: r.get::<_, i64>(3)? as u64 })).map_err(db)?.collect::<rusqlite::Result<_>>().map_err(db)?;
+        Ok(rows)
     }
 
     async fn integrity_check(&self) -> Result<Vec<String>> {
