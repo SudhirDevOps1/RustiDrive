@@ -96,6 +96,7 @@ impl WinFs {
     fn build_dir_buffer(&self, path: &str, dir_ino: u64) -> std::result::Result<Arc<DirBuffer>, windows::Win32::Foundation::NTSTATUS> {
         let entries = self.run(async { self.backend.list_dir(path).await })?;
         let buf = Arc::new(DirBuffer::new());
+        {
         let lock = buf.acquire(true, Some(64 * 1024)).map_err(|_| windows::Win32::Foundation::STATUS_INTERNAL_ERROR)?;
         for (name, ino, is_dir) in [(".".to_string(), dir_ino, true), ("..".to_string(), 0, true)].into_iter().chain(entries.into_iter().map(|e| {
             let child = format!("{}/{}", path.trim_end_matches('/'), e.name);
@@ -112,6 +113,7 @@ impl WinFs {
             use winfsp::filesystem::WideNameInfo;
             di.set_name(&name).map_err(|_| windows::Win32::Foundation::STATUS_INTERNAL_ERROR)?;
             lock.write(&mut di).map_err(|_| windows::Win32::Foundation::STATUS_INTERNAL_ERROR)?;
+        }
         }
         Ok(buf)
     }
@@ -131,11 +133,11 @@ impl FileSystemContext for WinFs {
         Ok(FileSecurity { reparse: false, sz_security_descriptor: 0, attributes: if node.is_dir() { FILE_ATTRIBUTE_DIRECTORY } else { FILE_ATTRIBUTE_ARCHIVE } })
     }
 
-    fn open(&self, file_name: &U16CStr, _create_options: u32, granted_access: windows::Win32::Storage::FileSystem::FILE_ACCESS_RIGHTS, file_info: &mut OpenFileInfo) -> winfsp::Result<Self::FileContext> {
+    fn open(&self, file_name: &U16CStr, _create_options: u32, granted_access: u32, file_info: &mut OpenFileInfo) -> winfsp::Result<Self::FileContext> {
         let path = to_path(file_name);
         let node = self.node(&path)?;
         fill_info(file_info.as_mut(), &node);
-        let writable = granted_access.0 & 0x4001_1776 != 0; // FILE_WRITE_DATA | APPEND | WRITE_ATTRIBUTES...
+        let writable = granted_access & 0x4001_1776 != 0; // FILE_WRITE_DATA | APPEND | WRITE_ATTRIBUTES...
         if !node.is_dir() && writable {
             self.run(async { self.backend.open_for_write(&path).await })?;
         }
@@ -155,8 +157,8 @@ impl FileSystemContext for WinFs {
         &self,
         file_name: &U16CStr,
         _create_options: u32,
-        _granted_access: windows::Win32::Storage::FileSystem::FILE_ACCESS_RIGHTS,
-        file_attributes: windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES,
+        _granted_access: u32,
+        file_attributes: u32,
         _security_descriptor: Option<&[std::ffi::c_void]>,
         _allocation_size: u64,
         _extra_buffer: Option<&[u8]>,
@@ -164,7 +166,7 @@ impl FileSystemContext for WinFs {
         file_info: &mut OpenFileInfo,
     ) -> winfsp::Result<Self::FileContext> {
         let path = to_path(file_name);
-        let is_dir = file_attributes.0 & FILE_ATTRIBUTE_DIRECTORY != 0;
+        let is_dir = file_attributes & FILE_ATTRIBUTE_DIRECTORY != 0;
         if is_dir {
             self.run(async { self.backend.mkdir(&path).await })?;
         } else {
@@ -191,7 +193,7 @@ impl FileSystemContext for WinFs {
         Ok(())
     }
 
-    fn overwrite(&self, context: &Self::FileContext, _file_attributes: windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES, _replace_file_attributes: bool, allocation_size: u64, _extra_buffer: Option<&[u8]>, file_info: &mut FileInfo) -> winfsp::Result<()> {
+    fn overwrite(&self, context: &Self::FileContext, _file_attributes: u32, _replace_file_attributes: bool, allocation_size: u64, _extra_buffer: Option<&[u8]>, file_info: &mut FileInfo) -> winfsp::Result<()> {
         let mut c = context.lock().map_err(|_| windows::Win32::Foundation::STATUS_INTERNAL_ERROR)?;
         if allocation_size == 0 {
             c.written = true;
@@ -215,9 +217,9 @@ impl FileSystemContext for WinFs {
         let path = context.lock().map_err(|_| windows::Win32::Foundation::STATUS_INTERNAL_ERROR)?.path.clone();
         let target = to_path(new_file_name);
         if !replace_if_exists && self.node(&target).is_ok() {
-            return Err(windows::Win32::Foundation::STATUS_OBJECT_NAME_COLLISION);
+            return Err(windows::Win32::Foundation::STATUS_OBJECT_NAME_COLLISION.into());
         }
-        self.run(async { self.backend.rename(&path, &target).await })
+        Ok(self.run(async { self.backend.rename(&path, &target).await })?)
     }
 
     fn set_basic_info(&self, context: &Self::FileContext, _file_attributes: u32, _creation_time: u64, _last_access_time: u64, last_write_time: u64, _last_change_time: u64, file_info: &mut FileInfo) -> winfsp::Result<()> {
@@ -318,7 +320,7 @@ mod tests {
     #[test]
     fn paths_convert() {
         let wide: Vec<u16> = "\\Docs\\a.txt".encode_utf16().collect();
-        let c = winfsp::U16CString::from_unchanged(wide);
+        let c = winfsp::U16CString::from_vec_truncate(wide);
         assert_eq!(to_path(&c), "/Docs/a.txt");
     }
 
