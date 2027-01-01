@@ -1,0 +1,15 @@
+[package]
+name = "rustidrive-thumbnail-engine"
+description = "Memory-bounded thumbnail generation for images with strict decode limits; non-image types are refused (no embedded content is ever executed)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustidrive-app-core = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+
+[dev-dependencies]
+tempfile = { workspace = true }

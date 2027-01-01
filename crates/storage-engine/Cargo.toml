@@ -1,0 +1,25 @@
+[package]
+name = "rustidrive-storage-engine"
+description = "Provider-agnostic object storage: StorageProvider trait, split/part manifests, streaming encryption integration, in-memory and local-directory providers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustidrive-app-core = { workspace = true }
+rustidrive-encryption = { workspace = true }
+async-trait = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+bytes = { workspace = true }
+blake3 = { workspace = true }
+base64 = { workspace = true }
+tracing = { workspace = true }
+futures = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

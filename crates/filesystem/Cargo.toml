@@ -1,0 +1,39 @@
+[package]
+name = "rustidrive-filesystem"
+description = "Virtual drive: platform-agnostic VirtualFilesystem trait, DriveBackend (index + cache + transfers), Linux/macOS FUSE (fuser) and Windows WinFSP (winfsp-rs) implementations, bounded async dispatch."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustidrive-app-core = { workspace = true }
+rustidrive-metadata-store = { workspace = true }
+rustidrive-storage-engine = { workspace = true }
+rustidrive-transfer-engine = { workspace = true }
+rustidrive-cache-engine = { workspace = true }
+rustidrive-encryption = { workspace = true }
+async-trait = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+fuser = "0.23"
+libc = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+winfsp = "0.13"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Security"] }
+widestring = "1"
+
+[target.'cfg(windows)'.build-dependencies]
+winfsp = "0.13"
+
+[dev-dependencies]
+tempfile = { workspace = true }
+rusqlite = { workspace = true }

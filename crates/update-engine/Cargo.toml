@@ -1,0 +1,20 @@
+[package]
+name = "rustidrive-update-engine"
+description = "GitHub Releases self-updater: read-only latest-release check, SemVer comparison, trusted-URL guard, streamed download with progress, PE header verification and silent installer launch."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustidrive-app-core = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+futures = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

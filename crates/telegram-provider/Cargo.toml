@@ -1,0 +1,31 @@
+[package]
+name = "rustidrive-telegram-provider"
+description = "Telegram MTProto storage backend (grammers): phone/QR login with 2FA, private storage channel, streamed part upload with resume, ranged download, flood-wait handling and session management."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustidrive-app-core = { workspace = true }
+rustidrive-storage-engine = { workspace = true }
+grammers-client = { workspace = true }
+grammers-mtsender = { workspace = true }
+grammers-session = { workspace = true, features = ["serde"] }
+grammers-tl-types = { workspace = true }
+async-trait = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+base64 = { workspace = true }
+blake3 = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true }
+futures = { workspace = true }
+tempfile = { workspace = true }
+mime_guess = "2"
+rand = { workspace = true }
+
+[dev-dependencies]

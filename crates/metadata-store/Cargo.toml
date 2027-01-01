@@ -1,0 +1,22 @@
+[package]
+name = "rustidrive-metadata-store"
+description = "Crash-safe local metadata: SQLite schema with migrations, node tree, devices, transfers, cache entries, versions, offline change queue and analytics."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustidrive-app-core = { workspace = true }
+rustidrive-storage-engine = { workspace = true }
+async-trait = { workspace = true }
+rusqlite = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["rt", "macros"] }

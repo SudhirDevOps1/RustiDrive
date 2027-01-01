@@ -1,0 +1,144 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- Design tokens (dark is the default theme) ---------- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: 11 13 23;
+  --c-panel: 19 22 39;
+  --c-panel-2: 26 30 51;
+  --c-border: 39 44 71;
+  --c-text: 231 233 243;
+  --c-muted: 138 144 173;
+  --c-accent-a: 124 58 237;
+  --c-accent-b: 59 130 246;
+  --c-success: 34 197 94;
+  --c-warning: 245 158 11;
+  --c-danger: 239 68 68;
+  --glow: rgba(124, 58, 237, 0.16);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --c-bg: 245 246 250;
+  --c-panel: 255 255 255;
+  --c-panel-2: 240 242 248;
+  --c-border: 222 226 238;
+  --c-text: 20 22 42;
+  --c-muted: 91 98 128;
+  --c-accent-a: 109 40 217;
+  --c-accent-b: 37 99 235;
+  --c-success: 22 163 74;
+  --c-warning: 217 119 6;
+  --c-danger: 220 38 38;
+  --glow: rgba(124, 58, 237, 0.1);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-bg font-sans text-base text-text antialiased;
+    background-image: radial-gradient(900px 500px at 85% -10%, var(--glow), transparent 70%);
+    background-attachment: fixed;
+    overflow: hidden;
+  }
+
+  ::selection {
+    background: rgb(var(--c-accent-b) / 0.35);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-accent-b) / 0.85);
+    outline-offset: 2px;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--c-border));
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--c-muted) / 0.6);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  input[type="range"] {
+    accent-color: rgb(var(--c-accent-b));
+  }
+}
+
+@keyframes bar-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(320%);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-border bg-panel shadow-card;
+  }
+
+  .input-base {
+    @apply w-full rounded-lg border border-border bg-bg px-3 py-2 text-base text-text transition-colors duration-150 placeholder:text-muted/70 focus:border-accent-b/70 focus:ring-2 focus:ring-accent-b/25 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden rounded-md bg-panel-2;
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgb(var(--c-text) / 0.06), transparent);
+    animation: shimmer 1.4s infinite;
+  }
+
+  .bar-indeterminate {
+    animation: bar-slide 1.2s ease-in-out infinite;
+  }
+
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}

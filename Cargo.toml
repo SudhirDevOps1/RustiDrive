@@ -1,0 +1,83 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/app-core",
+    "crates/storage-engine",
+    "crates/telegram-provider",
+    "crates/filesystem",
+    "crates/encryption",
+    "crates/sync-engine",
+    "crates/transfer-engine",
+    "crates/cache-engine",
+    "crates/metadata-store",
+    "crates/thumbnail-engine",
+    "crates/platform",
+    "crates/diagnostics",
+    "crates/update-engine",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+authors = ["RustiDrive contributors"]
+repository = "https://github.com/SudhirDevOps1/RustiDrive"
+homepage = "https://github.com/SudhirDevOps1/RustiDrive"
+
+[workspace.dependencies]
+rustidrive-app-core = { path = "crates/app-core" }
+rustidrive-storage-engine = { path = "crates/storage-engine" }
+rustidrive-telegram-provider = { path = "crates/telegram-provider" }
+rustidrive-filesystem = { path = "crates/filesystem" }
+rustidrive-encryption = { path = "crates/encryption" }
+rustidrive-sync-engine = { path = "crates/sync-engine" }
+rustidrive-transfer-engine = { path = "crates/transfer-engine" }
+rustidrive-cache-engine = { path = "crates/cache-engine" }
+rustidrive-metadata-store = { path = "crates/metadata-store" }
+rustidrive-thumbnail-engine = { path = "crates/thumbnail-engine" }
+rustidrive-platform = { path = "crates/platform" }
+rustidrive-diagnostics = { path = "crates/diagnostics" }
+rustidrive-update-engine = { path = "crates/update-engine" }
+
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs", "io-util", "signal", "process"] }
+tokio-util = { version = "0.7", features = ["io"] }
+async-trait = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+tempfile = "3"
+uuid = { version = "1", features = ["v4"] }
+chrono = { version = "0.4", features = ["serde", "clock"] }
+rand = "0.8"
+zeroize = "1"
+semver = "1"
+grammers-client = "0.12"
+grammers-mtsender = "0.12"
+grammers-session = "0.12"
+grammers-tl-types = "0.12"
+bytes = "1"
+futures = "0.3"
+blake3 = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json", "gzip"] }
+libc = "0.2"
+argon2 = "0.5"
+chacha20poly1305 = "0.10"
+aes-gcm = "0.10"
+hkdf = "0.12"
+hmac = "0.12"
+sha2 = "0.10"
+base64 = "0.22"
+hex = "0.4"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "unwind"
+strip = true

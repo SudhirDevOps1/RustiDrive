@@ -1,0 +1,52 @@
+name: Windows Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: ". -> target" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Version sync
+        run: node scripts/check-version.mjs
+      - name: Build frontend
+        run: npm ci --prefix frontend && npm run build --prefix frontend
+      - name: Run tests
+        run: cargo test --workspace --no-fail-fast
+      - name: Build release executable (portable)
+        run: cargo build --release -p rustidrive
+      - name: Install Inno Setup 6
+        run: choco install innosetup -y --no-progress
+      - name: Compile installer
+        shell: pwsh
+        run: |
+          $version = (Get-Content frontend/package.json | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/release/rustidrive.exe "dist/RustiDrive-$version-portable-x64.exe" -Force
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=$version /DRustTargetDir="${{ github.workspace }}\target\release" installer\rustidrive.iss /O"dist"
+          Get-ChildItem dist | Select-Object Name, Length
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustidrive-windows
+          path: dist/*.exe
+      - name: Publish to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/RustiDrive-*-portable-x64.exe
+            dist/RustiDrive-Setup-*-x64.exe
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

@@ -1,0 +1,23 @@
+[package]
+name = "rustidrive-diagnostics"
+description = "Exportable diagnostics report with secret redaction: integrity checks, provider health, cache and mount state, redacted log tail."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustidrive-app-core = { workspace = true }
+rustidrive-metadata-store = { workspace = true }
+rustidrive-storage-engine = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+async-trait = { workspace = true }
+tokio = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
+rusqlite = { workspace = true }

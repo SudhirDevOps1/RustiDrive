@@ -1,0 +1,18 @@
+[package]
+name = "rustidrive-platform"
+description = "Platform integration: start-with-Windows/macOS/Linux (user-level, no admin), --minimized handling, opening files, power state, mount point helpers."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustidrive-app-core = { workspace = true }
+dirs = "6"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.52"
+
+[dev-dependencies]
+tempfile = { workspace = true }

@@ -1,0 +1,24 @@
+[package]
+name = "rustidrive-sync-engine"
+description = "Multi-device synchronisation: index snapshots, three-way merge with conflict copies, tombstones, device registry and remote index publication."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+rustidrive-app-core = { workspace = true }
+rustidrive-storage-engine = { workspace = true }
+rustidrive-metadata-store = { workspace = true }
+rustidrive-encryption = { workspace = true }
+async-trait = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true }
+base64 = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
