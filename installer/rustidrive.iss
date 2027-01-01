@@ -51,7 +51,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "autostart"; Description: "Start automatically when Windows starts"; GroupDescription: "Other tasks:"
 
 [Files]
-Source: "{#RustTargetDir}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion replacesameversion restartreplace
+Source: "{#RustTargetDir}\{#AppExeName}"; DestDir: "{app}"; Flags: ignoreversion restartreplace
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
