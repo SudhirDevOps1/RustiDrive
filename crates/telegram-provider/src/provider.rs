@@ -97,7 +97,7 @@ impl TelegramProvider {
                             }
                         }
                     }
-                    tl::enums::Updates::UpdatesCombined(u) => {
+                    tl::enums::Updates::Combined(u) => {
                         for c in &u.chats {
                             if let tl::enums::Chat::Channel(c) = c {
                                 created = Some((c.id, c.access_hash.unwrap_or(0)));
@@ -137,8 +137,8 @@ impl TelegramProvider {
         let msgs = self.client().get_messages_by_id(*peer, &[msg_id]).await.map_err(|e| classify(&e, &self.flood()))?;
         let msg = msgs.into_iter().next().flatten().ok_or_else(|| RustDriveError::NotFound(format!("message {msg_id} no longer exists")))?;
         match msg.media() {
-            Some(grammers_client::media::Media::Document(d)) => match &d.raw.document {
-                tl::enums::Document::Document(doc) => {
+            Some(grammers_client::media::Media::Document(d)) => match d.raw.document.as_ref() {
+                Some(tl::enums::Document::Document(doc)) => {
                     let mut fresh = Self::part_from_document(doc, msg_id, peer);
                     fresh.checksum = part.checksum.clone();
                     fresh.access.retain(|k, _| k != "name" && k != "mime");
@@ -162,7 +162,7 @@ impl TelegramProvider {
             let file_ref = b64().decode(p.access.get("file_ref").cloned().unwrap_or_default()).map_err(|_| RustDriveError::Integrity("bad file_ref".into()))?;
             let dc: i32 = p.access.get("dc").and_then(|v| v.parse().ok()).unwrap_or(0);
             Ok((
-                tl::enums::InputFileLocation::Document(tl::types::InputDocumentFileLocation { id, access_hash: hash, file_reference: file_ref, thumb_size: String::new() }),
+                tl::enums::InputFileLocation::InputDocumentFileLocation(tl::types::InputDocumentFileLocation { id, access_hash: hash, file_reference: file_ref, thumb_size: String::new() }),
                 dc,
             ))
         };
@@ -235,7 +235,7 @@ impl TelegramProvider {
             grammers_client::media::Media::Document(d) => d,
             _ => return Err(RustDriveError::Provider("sent message is not a document".into())),
         };
-        let tl::enums::Document::Document(d) = doc.raw.document else { return Err(RustDriveError::Provider("empty document".into())) };
+        let Some(tl::enums::Document::Document(d)) = doc.raw.document.as_ref() else { return Err(RustDriveError::Provider("empty document".into())) };
         let mut part = Self::part_from_document(&d, sent.id(), peer);
         part.access.insert("name".into(), name.to_string());
         part.access.insert("mime".into(), mime.to_string());
@@ -283,7 +283,7 @@ impl StorageProvider for TelegramProvider {
             idx += 1;
         }
         let mime = mime_guess::from_path(name).first_or_octet_stream().to_string();
-        let file = tl::enums::InputFile::FileBig(tl::types::InputFileBig { id: file_id, parts: total as i32, name: name.to_string() });
+        let file = tl::enums::InputFile::Big(tl::types::InputFileBig { id: file_id, parts: total as i32, name: name.to_string() });
         let part = self.send_document(&peer, file, name, &mime, tag).await?;
         let part = StoredPart { checksum: Some(checksum(data)), ..part };
         if tag == "rustidrive-index" {
@@ -429,7 +429,7 @@ impl StorageProvider for TelegramProvider {
             return Err(RustDriveError::Provider(format!("upload interrupted|resume:{}", state.map(|s| s.to_string()).unwrap_or_default())));
         }
         let mime = mime_guess::from_path(name).first_or_octet_stream().to_string();
-        let file = tl::enums::InputFile::FileBig(tl::types::InputFileBig { id: file_id, parts: total_parts, name: name.to_string() });
+        let file = tl::enums::InputFile::Big(tl::types::InputFileBig { id: file_id, parts: total_parts, name: name.to_string() });
         let part = self.send_document(&peer, file, name, &mime, "rustidrive-part").await?;
         let state = serde_json::to_value(UploadResume { file_id, done: (0..total_parts).collect() }).ok();
         Ok((part, state))
@@ -469,8 +469,8 @@ impl StorageProvider for TelegramProvider {
         while let Some(msg) = iter.next().await.map_err(|e| classify(&e, &self.flood()))? {
             if msg.text().contains(tag) {
                 match msg.media() {
-                    Some(grammers_client::media::Media::Document(d)) => match &d.raw.document {
-                        tl::enums::Document::Document(doc) => return Ok(Some(TelegramProvider::part_from_document(doc, msg.id(), &peer))),
+                    Some(grammers_client::media::Media::Document(d)) => match d.raw.document.as_ref() {
+                        Some(tl::enums::Document::Document(doc)) => return Ok(Some(TelegramProvider::part_from_document(doc, msg.id(), &peer))),
                         _ => continue,
                     },
                     _ => continue,
@@ -523,7 +523,7 @@ mod tests {
     #[test]
     fn part_access_map_is_complete() {
         let peer = PeerRef { id: grammers_session::types::PeerId::channel(1).unwrap(), auth: grammers_session::types::PeerAuth::from_hash(2) };
-        let doc = tl::types::Document { id: 5, access_hash: 9, file_reference: vec![1, 2, 3], date: 0, mime_type: "application/octet-stream".into(), size: 10, dc_id: 2, attributes: vec![tl::types::DocumentAttributeFilename { file_name: "x.bin".into() }.into()], ..Default::default() };
+        let doc = tl::types::Document { id: 5, access_hash: 9, file_reference: vec![1, 2, 3], date: 0, mime_type: "application/octet-stream".into(), size: 10, dc_id: 2, attributes: vec![tl::types::DocumentAttributeFilename { file_name: "x.bin".into() }.into()], thumbs: None, video_thumbs: None };
         let p = TelegramProvider::part_from_document(&doc, 42, &peer);
         assert_eq!(p.id, "42");
         assert_eq!(p.access["doc_id"], "5");

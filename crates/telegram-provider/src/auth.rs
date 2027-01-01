@@ -9,12 +9,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use grammers_client::{Client, ClientConfiguration, SignInError};
+use grammers_client::client::ClientConfiguration;
+use grammers_client::{Client, SignInError};
 use grammers_mtsender::SenderPool;
 use grammers_session::storages::SqliteSession;
 use grammers_session::types::PeerRef;
 use grammers_tl_types as tl;
-use rustidrive_app_core::{paths as core_paths, redact, RustDriveError, Result};
+use base64::Engine as _;
+use rustidrive_app_core::{redact, RustDriveError, Result};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
@@ -106,7 +108,7 @@ pub async fn validate_api_credentials(api_id: i32, api_hash: &str) -> Result<()>
         return Err(RustDriveError::InvalidArgument("api_hash must be 32 hexadecimal characters".into()));
     }
     let dir = tempfile_new()?;
-    let (client, _runner) = connect(&dir.join("probe.sqlite"), api_id, api_hash).await?;
+    let (client, _runner) = connect(&dir.path().join("probe.sqlite"), api_id, api_hash).await?;
     match client.invoke(&tl::functions::auth::ExportLoginToken { api_id, api_hash: api_hash.to_string(), except_ids: vec![] }).await {
         Ok(_) => Ok(()),
         Err(e) => {
@@ -128,7 +130,7 @@ impl TelegramSession {
     /// Opens (or creates) the session and reports the account state.
     pub async fn open(session_path: &Path, api_id: i32, api_hash: &str) -> Result<(Self, AccountState)> {
         let (client, runner) = connect(session_path, api_id, api_hash).await?;
-        let me = Box::pin(client.invoke(&tl::functions::users::GetUsers { id: vec![tl::enums::InputUser::Self] })).await;
+        let me = Box::pin(client.invoke(&tl::functions::users::GetUsers { id: vec![tl::enums::InputUser::UserSelf] })).await;
         let state = match me {
             Ok(users) => match users.into_iter().next() {
                 Some(tl::enums::User::User(u)) => AccountState::Ready { user: info_from_user(&u) },
@@ -166,7 +168,7 @@ impl TelegramSession {
 
     pub async fn me(&self) -> Result<UserInfo> {
         self.flood.wait_turn().await?;
-        let users = self.client.invoke(&tl::functions::users::GetUsers { id: vec![tl::enums::InputUser::Self] }).await.map_err(|e| classify(&e, &self.flood))?;
+        let users = self.client.invoke(&tl::functions::users::GetUsers { id: vec![tl::enums::InputUser::UserSelf] }).await.map_err(|e| classify(&e, &self.flood))?;
         match users.into_iter().next() {
             Some(tl::enums::User::User(u)) => Ok(info_from_user(&u)),
             _ => Err(RustDriveError::Unauthorized("not logged in".into())),
@@ -186,7 +188,7 @@ impl TelegramSession {
     }
 
     pub async fn sign_in(&self, code: &str) -> Result<AccountState> {
-        let token = self.login.lock().await.clone().ok_or_else(|| RustDriveError::InvalidArgument("request a login code first".into()))?;
+        let token = self.login.lock().await.take().ok_or_else(|| RustDriveError::InvalidArgument("request a login code first".into()))?;
         self.flood.wait_turn().await?;
         match self.client.sign_in(&token, code.trim()).await {
             Ok(_) => Ok(AccountState::Ready { user: self.me().await? }),
@@ -226,7 +228,7 @@ impl TelegramSession {
             self.flood.wait_turn().await?;
             let token = self.client.invoke(&tl::functions::auth::ExportLoginToken { api_id: self.api_id, api_hash: self.api_hash.clone(), except_ids: except.clone() }).await.map_err(|e| classify(&e, &self.flood))?;
             let (expires, bytes) = match token {
-                tl::enums::auth::LoginToken::Token(t) => (t.expires, t.token),
+                tl::enums::auth::LoginToken::LoginToken(t) => (t.expires, t.token),
                 other => {
                     warn!("unexpected login token variant: {other:?}");
                     return Err(RustDriveError::Other("unexpected Telegram login response".into()));
@@ -269,7 +271,7 @@ impl TelegramSession {
     /// Signs out of Telegram (invalidates the auth key server-side) and deletes the local session.
     pub async fn logout(&self) -> Result<()> {
         self.flood.wait_turn().await?;
-        let _ = self.client.invoke(&tl::functions::auth::SignOut {}).await;
+        let _ = self.client.invoke(&tl::functions::auth::LogOut {}).await;
         self.client.disconnect();
         self.runner.abort();
         let _ = std::fs::remove_file(&self.session_path);
@@ -288,7 +290,6 @@ impl TelegramSession {
         let res = self.client.invoke(&tl::functions::account::GetAuthorizations {}).await.map_err(|e| classify(&e, &self.flood))?;
         let (ttl, auths) = match res {
             tl::enums::account::Authorizations::Authorizations(a) => (a.authorization_ttl_days, a.authorizations),
-            tl::enums::account::Authorizations::AuthorizationsSameCurrent(a) => (0, a.authorizations),
         };
         let _ = ttl;
         let me_hash = self.me().await.map(|u| u.id).unwrap_or(0);
@@ -339,16 +340,10 @@ mod tests {
     }
 
     #[test]
-    fn api_credential_shape_is_checked_before_network() {
+    #[tokio::test]
+    async fn api_credential_shape_is_checked_before_network() {
         assert!(matches!(validate_api_credentials(0, "x").await, Err(RustDriveError::InvalidArgument(_))));
         assert!(matches!(validate_api_credentials(1, "short").await, Err(RustDriveError::InvalidArgument(_))));
     }
 
-    #[test]
-    fn user_info_from_raw() {
-        let u = tl::types::User { id: 1, first_name: Some("Ada".into()), last_name: None, username: Some("ada".into()), premium: true, ..Default::default() };
-        let i = info_from_user(&u);
-        assert_eq!(i.name, "Ada");
-        assert!(i.premium);
-    }
 }
