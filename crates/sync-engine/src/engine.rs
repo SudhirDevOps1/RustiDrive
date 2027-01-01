@@ -236,6 +236,9 @@ impl SyncEngine {
         }
         // `self.device` is already part of `local.devices` (registered at the start of the round).
         let merged_devices: Vec<Device> = devices.into_values().collect();
+        for d in &merged_devices {
+            self.repo.upsert_device(d).await?;
+        }
         report.published_devices = merged_devices.len();
 
         let mut merged_snap = IndexSnapshot::new(remote.revision, &self.device.id, merged.merged.clone(), merged_devices.clone());

@@ -94,17 +94,27 @@ impl ObjectStore {
         };
 
         // Build the stored byte stream.
-        // A fresh upload starts with the 33-byte header; a resumed upload reuses the header that
-        // is already stored in the first confirmed part (so it must not be emitted again).
-        let mut stored: Box<dyn AsyncRead + Unpin + Send> = match (&key, resume.as_ref().filter(|_| skip_stored > 0)) {
-            (Some(k), Some(r)) => Box::new(EncryptingReader::resume(src, k, r.header(k)?)),
-            (Some(k), None) => Box::new(EncryptingReader::new(src, k, self.chunk_size, size)),
-            _ => Box::new(src),
+        // The header carries the random file id the chunk keys are derived from, so the same
+        // header object drives both the manifest and the encryptor. A fresh upload emits the
+        // header first; a resumed upload reuses the header already stored in the first confirmed
+        // part, so only the headerless chunk stream continues from there.
+        let mut skip_source = skip_stored;
+        let mut stored: Box<dyn AsyncRead + Unpin + Send> = match (&key, &header) {
+            (Some(k), Some(h)) => {
+                let body = EncryptingReader::resume(src, k, *h);
+                if skip_stored > 0 {
+                    skip_source -= rustidrive_encryption::format::HEADER_LEN as u64;
+                    Box::new(body) as Box<dyn AsyncRead + Unpin + Send>
+                } else {
+                    Box::new(h.encode().to_vec().as_slice().chain(body)) as Box<dyn AsyncRead + Unpin + Send>
+                }
+            }
+            _ => Box::new(src) as Box<dyn AsyncRead + Unpin + Send>,
         };
 
         // Discard the prefix that was already stored and confirmed.
-        if skip_stored > 0 {
-            let mut remaining = skip_stored;
+        if skip_source > 0 {
+            let mut remaining = skip_source;
             let mut sink = Vec::with_capacity(1024 * 1024);
             while remaining > 0 {
                 let n = remaining.min(1024 * 1024) as usize;

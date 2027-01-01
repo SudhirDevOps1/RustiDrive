@@ -98,11 +98,13 @@ pub struct ThrottledSource<R: AsyncRead + Unpin> {
     inner: R,
     limiter: Arc<RateLimiter>,
     timer: Option<std::pin::Pin<Box<tokio::time::Sleep>>>,
+    /// Scratch window: the inner reader never fills more than one grant per poll.
+    scratch: Box<[u8]>,
 }
 
 impl<R: AsyncRead + Unpin> ThrottledSource<R> {
     pub fn new(inner: R, limiter: Arc<RateLimiter>) -> Self {
-        Self { inner, limiter, timer: None }
+        Self { inner, limiter, timer: None, scratch: vec![0u8; MAX_GRANT].into_boxed_slice() }
     }
 }
 
@@ -121,19 +123,19 @@ impl<R: AsyncRead + Unpin> AsyncRead for ThrottledSource<R> {
                 return std::task::Poll::Pending;
             }
         }
-        // `ReadBuf::take` yields an independent view over the unfilled section: whatever the
-        // inner reader fills there has to be committed to the caller's buffer explicitly.
-        let mut window = buf.take(MAX_GRANT);
+        // Read at most one grant into the scratch window, then copy it to the caller's
+        // buffer. Reservations are refunded for bytes the inner reader did not deliver.
+        let n = this.scratch.len().min(buf.remaining());
+        let mut window = ReadBuf::new(&mut this.scratch[..n]);
         let r = std::pin::Pin::new(&mut this.inner).poll_read(cx, &mut window);
         let got = window.filled().len();
-        drop(window);
-        if got > 0 {
-            buf.advance(got);
+        match &r {
+            std::task::Poll::Ready(Ok(())) => buf.put_slice(window.filled()),
+            _ => {}
         }
-        // Return unused reservation for short reads.
-        if got < MAX_GRANT && this.limiter.limit().is_some() {
+        if this.limiter.limit().is_some() && got < n {
             let mut st = this.limiter.state.lock().expect("limiter mutex");
-            st.tokens += (MAX_GRANT - got) as f64;
+            st.tokens = (st.tokens + (n - got) as f64).min(this.limiter.limit().unwrap_or(0) as f64);
         }
         r
     }
