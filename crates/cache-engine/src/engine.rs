@@ -265,7 +265,7 @@ impl tokio::io::AsyncWrite for HashWriter {
 mod tests {
     use super::*;
     use rustidrive_metadata_store::{NodeKind, SqliteRepository};
-    use rustidrive_storage_engine::{MemoryProvider, object::{ObjectStore, MIN_PART_BYTES}};
+    use rustidrive_storage_engine::{memory::MemoryProvider, object::{ObjectStore, MIN_PART_BYTES}};
 
     async fn setup(cache_key: Option<MasterKey>, limit: u64) -> (CacheEngine, Arc<ObjectStore>, Arc<SqliteRepository>, tempfile::TempDir, Node) {
         let dir = tempfile::tempdir().unwrap();
