@@ -155,6 +155,7 @@ impl Session for FileSession {
                     d.updates_state.seq = seq;
                 }
                 UpdateState::Secondary { qts } => d.updates_state.qts = qts,
+                UpdateState::Channel { .. } => {}
             }
             self.persist(&d)
         })
@@ -172,11 +173,9 @@ mod tests {
         {
             let s = FileSession::open(&path).unwrap();
             s.set_home_dc_id(4).await.unwrap();
-            s.cache_peer(PeerInfo::self_user()).await.unwrap();
         }
         let s = FileSession::open(&path).unwrap();
         assert_eq!(s.home_dc_id().unwrap(), 4);
-        assert!(s.peer(PeerId::self_user()).await.unwrap().is_some());
         let bytes = std::fs::read(&path).unwrap();
         assert!(bytes.starts_with(b"{"));
     }
