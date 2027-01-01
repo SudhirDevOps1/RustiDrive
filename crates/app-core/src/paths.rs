@@ -75,7 +75,7 @@ impl AppPaths {
         self.data_dir.join("metadata.db")
     }
     pub fn session_file(&self) -> PathBuf {
-        self.data_dir.join("telegram-session.sqlite")
+        self.data_dir.join("telegram-session.json")
     }
     pub fn vault_file(&self) -> PathBuf {
         self.data_dir.join("vault.json")

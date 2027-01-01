@@ -12,7 +12,7 @@ rustidrive-app-core = { workspace = true }
 rustidrive-storage-engine = { workspace = true }
 grammers-client = { workspace = true }
 grammers-mtsender = { workspace = true }
-grammers-session = { workspace = true, features = ["serde"] }
+grammers-session = { workspace = true }
 grammers-tl-types = { workspace = true }
 async-trait = { workspace = true }
 tokio = { workspace = true }

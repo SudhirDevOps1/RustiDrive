@@ -42,7 +42,7 @@ Full byte layout and key hierarchy: [ENCRYPTION.md](ENCRYPTION.md).
 ## Session handling
 
 - The Telegram session (auth key and DC state) is stored in
-  `telegram-session.sqlite` in the data directory
+  `telegram-session.json` in the data directory
   (`%APPDATA%\RustiDrive` on Windows, `$XDG_DATA_HOME/rustidrive` on Linux,
   `~/Library/Application Support/RustiDrive` on macOS).
 - On Unix the session file is created with mode `0600` and the directories

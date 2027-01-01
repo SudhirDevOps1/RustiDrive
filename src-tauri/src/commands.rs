@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use rustidrive_app_core::{redact, RustDriveError, Result, version};
-use rustidrive_metadata_store::{LocalState, MetadataRepository, Node, SearchFilters};
+use rustidrive_metadata_store::repository::SearchFilters;
+use rustidrive_metadata_store::{LocalState, MetadataRepository, Node};
+use tauri::Manager;
 use rustidrive_storage_engine::StorageProvider;
 use serde::Serialize;
 use tauri::{Emitter, State};
@@ -129,7 +131,8 @@ fn api_hash_of(settings: &rustidrive_app_core::config::AppSettings) -> String {
 #[tauri::command]
 pub async fn account_request_code(s: State<'_, AppState>, phone: String) -> CmdResult<String> {
     let api_id = s.settings.read().expect("settings").api_id.ok_or("set api_id first")?;
-    let (session, _) = rustidrive_telegram_provider::TelegramSession::open(&s.paths.session_file(), api_id, &api_hash_of(&s.settings.read().expect("settings"))).await.map_err(err)?;
+    let hash = api_hash_of(&s.settings.read().expect("settings"));
+    let (session, _) = rustidrive_telegram_provider::TelegramSession::open(&s.paths.session_file(), api_id, &hash).await.map_err(err)?;
     let session = Arc::new(session);
     let st = session.request_code(&phone).await.map_err(err)?;
     *s.telegram.write().expect("tg") = Some(session);
@@ -141,7 +144,7 @@ pub async fn account_sign_in(s: State<'_, AppState>, code: String) -> CmdResult<
     let tg = s.telegram.read().expect("tg").clone().ok_or("request a code first")?;
     let st = tg.sign_in(&code).await.map_err(err)?;
     if let rustidrive_telegram_provider::AccountState::Ready { .. } = st {
-        finish_login(&s).await?;
+        finish_login(&s).await.map_err(err)?;
     }
     Ok(format!("{st:?}"))
 }
@@ -151,7 +154,7 @@ pub async fn account_check_password(s: State<'_, AppState>, password: String) ->
     let tg = s.telegram.read().expect("tg").clone().ok_or("request a code first")?;
     let st = tg.check_password(&password).await.map_err(err)?;
     if let rustidrive_telegram_provider::AccountState::Ready { .. } = st {
-        finish_login(&s).await?;
+        finish_login(&s).await.map_err(err)?;
     }
     Ok(format!("{st:?}"))
 }
@@ -159,7 +162,8 @@ pub async fn account_check_password(s: State<'_, AppState>, password: String) ->
 #[tauri::command]
 pub async fn account_qr_start(s: State<'_, AppState>, app: tauri::AppHandle) -> CmdResult<()> {
     let api_id = s.settings.read().expect("settings").api_id.ok_or("set api_id first")?;
-    let (session, _) = rustidrive_telegram_provider::TelegramSession::open(&s.paths.session_file(), api_id, &api_hash_of(&s.settings.read().expect("settings"))).await.map_err(err)?;
+    let hash = api_hash_of(&s.settings.read().expect("settings"));
+    let (session, _) = rustidrive_telegram_provider::TelegramSession::open(&s.paths.session_file(), api_id, &hash).await.map_err(err)?;
     let session = Arc::new(session);
     *s.telegram.write().expect("tg") = Some(Arc::clone(&session));
     let cancel = tokio_util::sync::CancellationToken::new();
@@ -218,7 +222,7 @@ async fn finish_login(s: &AppState) -> Result<()> {
 
 #[tauri::command]
 pub async fn account_logout(s: State<'_, AppState>) -> CmdResult<()> {
-    if let Some(tg) = s.telegram.read().expect("tg").take() {
+    if let Some(tg) = s.telegram.write().expect("tg").take() {
         tg.logout().await.map_err(err)?;
     }
     *s.telegram_provider.write().expect("tgp") = None;
@@ -424,7 +428,8 @@ pub async fn drive_pin_offline(s: State<'_, AppState>, path: String, pinned: boo
     let mut n = resolve(&s, &path).await?;
     n.pinned = pinned;
     s.repo.update_node(&n).await.map_err(err)?;
-    s.cache.read().expect("cache").set_pinned(n.id, pinned).await.map_err(err)
+    let cache = s.cache.read().expect("cache").clone();
+    cache.set_pinned(n.id, pinned).await.map_err(err)
 }
 
 #[tauri::command]
@@ -474,7 +479,8 @@ pub struct ChecksumResult {
 pub async fn drive_check_checksum(s: State<'_, AppState>, path: String) -> CmdResult<ChecksumResult> {
     let n = resolve(&s, &path).await?;
     let m = n.manifest.clone().ok_or("file has no stored content")?;
-    let actual = s.store.read().expect("store").checksum_plain(&m, s.master_key().as_ref()).await.map_err(err)?;
+    let store = s.store.read().expect("store").clone();
+    let actual = store.checksum_plain(&m, s.master_key().as_ref()).await.map_err(err)?;
     let ok = n.checksum.as_ref().map(|e| e.eq_ignore_ascii_case(&actual)).unwrap_or(true);
     let mut n = n;
     n.checksum = Some(actual.clone());
@@ -506,7 +512,7 @@ pub struct StorageOverview {
 #[tauri::command]
 pub async fn storage_overview(s: State<'_, AppState>) -> CmdResult<StorageOverview> {
     let stats = s.repo.stats().await.map_err(err)?;
-    let caps = s.store.read().expect("store").provider().capabilities().await?;
+    let caps = { let store = s.store.read().expect("store").clone(); store.provider().capabilities().await.map_err(err)? };
     Ok(StorageOverview { used_bytes: stats.bytes, file_count: stats.files, folder_count: stats.folders, provider: caps_note(&caps), part_limit_bytes: caps.max_part_bytes, premium: caps.premium, note: caps.note })
 }
 
@@ -575,12 +581,12 @@ pub async fn transfers_speed_history(s: State<'_, AppState>) -> CmdResult<Vec<Sp
 
 #[tauri::command]
 pub async fn cache_stats(s: State<'_, AppState>) -> CmdResult<rustidrive_cache_engine::engine::CacheStats> {
-    s.cache.read().expect("cache").stats().await.map_err(err)
+    cache().await.map_err(err)
 }
 
 #[tauri::command]
 pub async fn cache_clear(s: State<'_, AppState>) -> CmdResult<u64> {
-    s.cache.read().expect("cache").clear().await.map_err(err)
+    cache().await.map_err(err)
 }
 
 #[derive(Serialize)]
@@ -591,7 +597,7 @@ pub struct CacheVerify {
 
 #[tauri::command]
 pub async fn cache_verify(s: State<'_, AppState>) -> CmdResult<CacheVerify> {
-    let corrupt = s.cache.read().expect("cache").verify().await.map_err(err)?;
+    let corrupt = cache().await.map_err(err)?;
     Ok(CacheVerify { ok: corrupt.is_empty(), corrupt })
 }
 
@@ -604,8 +610,9 @@ pub async fn cache_set_limit(s: State<'_, AppState>, bytes: u64) -> CmdResult<()
     }
     settings.save(&s.paths.settings_file()).map_err(err)?;
     *s.settings.write().expect("settings") = settings;
-    s.cache.read().expect("cache").set_limit(bytes);
-    s.cache.read().expect("cache").enforce_limit().await.map_err(err)?;
+    let cache = s.cache.read().expect("cache").clone();
+    cache.set_limit(bytes);
+    cache.enforce_limit().await.map_err(err)?;
     Ok(())
 }
 
@@ -623,7 +630,9 @@ pub struct SyncStatus {
 #[tauri::command]
 pub async fn sync_status(s: State<'_, AppState>) -> CmdResult<SyncStatus> {
     let pending = s.repo.unsynced_changes().await.map_err(err)?.len();
-    Ok(SyncStatus { last_sync: *s.last_sync.read().expect("sync"), in_progress: false, pending_changes: pending, devices: s.repo.devices().await.map_err(err)?, revision: *s.sync_revision.read().expect("rev"), provider: *s.provider_kind.read().expect("kind") })
+    let devices = s.repo.devices().await.map_err(err)?;
+    let provider = *s.provider_kind.read().expect("kind");
+    Ok(SyncStatus { last_sync: *s.last_sync.read().expect("sync"), in_progress: false, pending_changes: pending, devices, revision: *s.sync_revision.read().expect("rev"), provider })
 }
 
 pub fn build_sync_pub(s: &AppState) -> Result<Arc<rustidrive_sync_engine::SyncEngine>> {
@@ -641,7 +650,7 @@ fn device_record(d: &rustidrive_app_core::device::Device) -> rustidrive_metadata
 
 #[tauri::command]
 pub async fn sync_now(s: State<'_, AppState>, app: tauri::AppHandle) -> CmdResult<rustidrive_sync_engine::SyncReport> {
-    let engine = build_sync(&s)?;
+    let engine = build_sync(&s).map_err(err)?;
     let report = engine.run().await.map_err(err)?;
     *s.last_sync.write().expect("sync") = Some(report.finished_at);
     *s.sync_revision.write().expect("rev") = Some(report.revision);
@@ -651,7 +660,7 @@ pub async fn sync_now(s: State<'_, AppState>, app: tauri::AppHandle) -> CmdResul
 
 #[tauri::command]
 pub async fn sync_rebuild_index(s: State<'_, AppState>) -> CmdResult<rustidrive_sync_engine::SyncReport> {
-    let engine = build_sync(&s)?;
+    let engine = build_sync(&s).map_err(err)?;
     engine.rebuild_from_remote().await.map_err(err)
 }
 
@@ -692,8 +701,9 @@ pub async fn mount_drive(s: State<'_, AppState>) -> CmdResult<rustidrive_filesys
             Ok(status)
         }
         Err(e) => {
-            *s.mount_error.write().expect("mount error") = Some(err(&e));
-            Err(err(&e))
+            let message = err(e);
+            *s.mount_error.write().expect("mount error") = Some(message.clone());
+            Err(message)
         }
     }
 }
@@ -763,7 +773,8 @@ pub async fn settings_import(s: State<'_, AppState>, json: String) -> CmdResult<
 #[tauri::command]
 pub async fn diag_report(s: State<'_, AppState>) -> CmdResult<String> {
     let mount = s.mount.lock().expect("mount").as_ref().map(|m| Ok(m.status.mount_point.clone()));
-    let report = rustidrive_diagnostics::build_report(&s.repo, &s.store.read().expect("store"), &s.paths.log_dir, mount).await;
+    let store = s.store.read().expect("store").clone();
+    let report = rustidrive_diagnostics::build_report(&s.repo, &store, &s.paths.log_dir, mount).await;
     Ok(rustidrive_diagnostics::render_text(&report))
 }
 
@@ -793,7 +804,7 @@ fn update_repo() -> CmdResult<(String, String)> {
     rustidrive_update_engine::parse_repo(crate::REPO_URL).ok_or_else(|| "repository URL is not configured".to_string())
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Clone)]
 pub struct UpdateProgress {
     fraction: f64,
     state: String,
@@ -810,10 +821,14 @@ pub async fn update_install(s: State<'_, AppState>, app: tauri::AppHandle) -> Cm
         let _ = app2.emit("update://progress", f);
     });
     let _ = app.emit("update://state", UpdateProgress { fraction: 0.0, state: "downloading".into(), message: format!("Downloading {}…", info.asset_name) });
-    let path = rustidrive_update_engine::download_installer(&info.asset_url, &owner, &repo, &part, &final_, Some(progress)).await.map_err(|e| {
-        let _ = app.emit("update://state", UpdateProgress { fraction: 0.0, state: "failed".into(), message: err(e.clone()) });
-        err(e)
-    })?;
+    let path = match rustidrive_update_engine::download_installer(&info.asset_url, &owner, &repo, &part, &final_, Some(progress)).await {
+        Ok(p) => p,
+        Err(e) => {
+            let message = err(e);
+            let _ = app.emit("update://state", UpdateProgress { fraction: 0.0, state: "failed".into(), message: message.clone() });
+            return Err(message);
+        }
+    };
     rustidrive_update_engine::launch_installer(&path).map_err(err)?;
     let _ = app.emit("update://state", UpdateProgress { fraction: 1.0, state: "installing".into(), message: "Installer started; RustiDrive will restart after the upgrade.".into() });
     // Give the installer a moment to take over, then release every lock (tray, mount) and exit.
@@ -850,7 +865,9 @@ pub async fn preview_thumbnail(s: State<'_, AppState>, path: String) -> CmdResul
     if !rustidrive_thumbnail_engine::is_previewable(&n.name) || n.size > 32 * 1024 * 1024 {
         return Ok(None);
     }
-    let data = s.cache.read().expect("cache").read_range(&n, &s.store.read().expect("store"), s.master_key().as_ref(), 0, n.size).await.map_err(err)?;
+    let cache = s.cache.read().expect("cache").clone();
+    let store = s.store.read().expect("store").clone();
+    let data = cache.read_range(&n, &store, s.master_key().as_ref(), 0, n.size).await.map_err(err)?;
     let thumb = rustidrive_thumbnail_engine::make_thumbnail(&data, 256).map_err(err)?;
     use base64::Engine;
     Ok(Some(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(thumb))))

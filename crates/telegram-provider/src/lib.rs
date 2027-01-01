@@ -13,6 +13,7 @@ pub mod auth;
 pub mod flood;
 pub mod limits;
 pub mod provider;
+pub mod session;
 
 pub use auth::{AccountState, SessionInfo, TelegramSession, UserInfo};
 pub use limits::{part_limit, DEFAULT_PART_BYTES};

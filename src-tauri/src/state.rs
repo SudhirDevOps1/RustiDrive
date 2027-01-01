@@ -62,7 +62,7 @@ impl AppState {
         transfers.start().await;
         let cache_key = cache_key(&paths).await?;
         let cache = Arc::new(CacheEngine::new(paths.cache_dir.clone(), Arc::clone(&repo), settings.cache_limit_bytes, cache_key)?);
-        let vault = Vault::load(&paths.vault_file()).map_err(|e| rustidrive_app_core::RustDriveError::Other(e.to_string()))?;
+        let vault = rustidrive_encryption::Vault::load(&paths.vault_file()).map_err(|e| rustidrive_app_core::RustDriveError::Other(e.to_string()))?;
         let vault_created_at_boot = vault.is_none();
         Ok(Self {
             paths,

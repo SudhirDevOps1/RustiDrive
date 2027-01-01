@@ -1,9 +1,10 @@
 //! Telegram account lifecycle: connect, phone code, two-step verification, QR login,
 //! session persistence, logout and session revocation guidance.
 //!
-//! The MTProto session (auth key) is persisted in a SQLite file owned by the user account.
-//! On Unix the file is created with mode `0600`; on Windows it lives under the user's
-//! `%APPDATA%` profile directory, which is already protected by the user's ACL.
+//! The MTProto session (auth key) is persisted by [`crate::session::FileSession`] as a JSON
+//! file written atomically after every change. On Unix it is created with mode `0600`; on
+//! Windows it lives under the user's `%APPDATA%` profile directory, which is already protected
+//! by the user's ACL.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -12,7 +13,6 @@ use std::time::Duration;
 use grammers_client::client::ClientConfiguration;
 use grammers_client::{Client, SignInError};
 use grammers_mtsender::SenderPool;
-use grammers_session::storages::SqliteSession;
 use grammers_session::types::PeerRef;
 use grammers_tl_types as tl;
 use base64::Engine as _;
@@ -84,7 +84,7 @@ pub async fn connect(session_path: &Path, api_id: i32, api_hash: &str) -> Result
     if let Some(parent) = session_path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    let session = SqliteSession::open(session_path).await.map_err(provider)?;
+    let session = crate::session::FileSession::open(session_path).map_err(provider)?;
     protect(session_path);
     let pool = SenderPool::new(Arc::new(session), api_id);
     let grammers_mtsender::SenderPool { runner, handle, updates } = pool;
@@ -275,11 +275,6 @@ impl TelegramSession {
         self.client.disconnect();
         self.runner.abort();
         let _ = std::fs::remove_file(&self.session_path);
-        for ext in ["-wal", "-shm", "-journal"] {
-            let mut p = self.session_path.clone().into_os_string();
-            p.push(ext);
-            let _ = std::fs::remove_file(PathBuf::from(p));
-        }
         info!("Telegram session signed out and removed");
         Ok(())
     }
