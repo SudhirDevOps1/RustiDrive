@@ -64,8 +64,9 @@ export function initials(name: string | null | undefined): string {
   return parts.slice(0, 2).map((p) => p[0]?.toUpperCase() ?? "").join("");
 }
 
+/** `3 files`, `1 folder`: the count followed by the pluralised noun. */
 export function plural(n: number, one: string, many = `${one}s`): string {
-  return n === 1 ? one : many;
+  return `${n} ${n === 1 ? one : many}`;
 }
 
 // ------------------------------------------------------------------ paths

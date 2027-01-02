@@ -18,3 +18,4 @@ src-tauri/gen/schemas/
 
 # Local release output
 release/
+frontend/.preview/

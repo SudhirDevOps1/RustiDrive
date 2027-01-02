@@ -114,3 +114,19 @@ See [BUILD.md](BUILD.md).
   value does not appear in `Debug` output, logs or the diagnostics report.
 - Keep Argon2id-based tests to a minimum; each one costs 64 MiB and a noticeable
   fraction of a second.
+
+## UI preview and screenshots
+
+`scripts/ui-preview/preview.mjs` serves the built frontend (`frontend/dist`) with a mocked
+Tauri IPC bridge (`scripts/ui-preview/mock.js`), opens it in a headless browser, walks every
+page and writes a screenshot per page. It fails on page errors or on any command the mock
+does not know, so it doubles as a smoke test for the UI.
+
+```sh
+npm ci --prefix frontend && npm run build --prefix frontend
+node scripts/ui-preview/preview.mjs                 # dark theme, docs/screenshots/
+node scripts/ui-preview/preview.mjs --light         # light theme
+```
+
+The mock returns sample data only; it never contacts Telegram. The backend itself is covered
+by the Rust unit and integration tests.

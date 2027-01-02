@@ -130,10 +130,10 @@ export function HomePage() {
         <Card className="p-5">
           <SectionLabel className="mb-3">Quick actions</SectionLabel>
           <div className="grid grid-cols-2 gap-2">
-            <QuickAction icon={<Upload size={18} />} label="Upload files" description="Into My Drive" onClick={() => void actions.upload("/", "files")} />
-            <QuickAction icon={<FolderPlus size={18} />} label="New folder" description="In the drive root" onClick={() => void newFolder()} />
-            <QuickAction icon={<RefreshCw size={18} />} label="Sync now" description={d.sync?.inProgress ? "Sync in progress" : "Push and pull changes"} onClick={() => void syncNow()} />
-            <QuickAction icon={vault?.created ? <LockKeyhole size={18} /> : <ShieldCheck size={18} />} label={vault?.created ? "Lock vault" : "Set up vault"} description={vault?.created ? "Block access immediately" : "Encrypt cached files"} onClick={() => void lockVault()} />
+            <QuickAction icon={<Upload size={18} />} label="Upload files" description="To the drive root" onClick={() => void actions.upload("/", "files")} />
+            <QuickAction icon={<FolderPlus size={18} />} label="New folder" description="At the current level" onClick={() => void newFolder()} />
+            <QuickAction icon={<RefreshCw size={18} />} label="Sync now" description={d.sync?.inProgress ? "Sync in progress" : "Push and pull"} onClick={() => void syncNow()} />
+            <QuickAction icon={vault?.created ? <LockKeyhole size={18} /> : <ShieldCheck size={18} />} label={vault?.created ? "Lock vault" : "Set up vault"} description={vault?.created ? "Lock instantly" : "Encrypt cached files"} onClick={() => void lockVault()} />
           </div>
           <div className="mt-4">
             <SectionLabel className="mb-2">Active transfers</SectionLabel>
@@ -290,7 +290,7 @@ function QuickAction({ icon, label, description, onClick }: { icon: ReactNode, l
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">{icon}</span>
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium">{label}</span>
-        <span className="block truncate text-xs text-muted">{description}</span>
+        <span className="block text-xs leading-snug text-muted">{description}</span>
       </span>
     </button>
   );

@@ -41,7 +41,7 @@ export function DevicesList({ devices, loading, onRemove }: { devices: Device[];
     <>
       <ul className="divide-y divide-border rounded-xl border border-border">
         {devices.map((device) => (
-          <li key={device.id} className="flex items-center gap-3 px-4 py-3">
+          <li key={device.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-panel-2 text-accent">
               <MonitorSmartphone size={18} />
             </span>
@@ -51,8 +51,8 @@ export function DevicesList({ devices, loading, onRemove }: { devices: Device[];
                 {device.removed && <Badge tone="danger">Removed</Badge>}
                 {device.sessionHint && <Badge tone="neutral">{device.sessionHint}</Badge>}
               </div>
-              <div className="truncate text-xs text-muted">
-                {device.os} · added {relTime(device.createdAt)} · last seen {relTime(device.lastSeen)}
+              <div className="text-xs text-muted">
+                {device.os} · active {relTime(device.lastSeen)}
               </div>
             </div>
             {!device.removed && (
