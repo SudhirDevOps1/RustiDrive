@@ -12,6 +12,11 @@ default-run = "rustidrive"
 name = "rustidrive_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# Required when the release binary is built with plain `cargo build --release` (no `tauri build`):
+# without it Tauri embeds the dev-server URL instead of the bundled frontend.
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

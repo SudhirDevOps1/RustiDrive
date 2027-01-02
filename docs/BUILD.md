@@ -55,7 +55,7 @@ cargo build --workspace
 cargo build --workspace --all-targets
 
 # 4. Desktop bundles
-cargo build --release -p rustidrive        # Windows portable executable
+cargo build --release -p rustidrive --features custom-protocol   # Windows portable executable
 ```
 
 `cargo tauri build` runs `beforeBuildCommand` (`npm --prefix ../frontend run build`)
@@ -73,7 +73,7 @@ The portable executable is `target/release/rustidrive.exe`. The installer is
 compiled from `installer/rustidrive.iss`:
 
 ```powershell
-cargo build --release -p rustidrive
+cargo build --release -p rustidrive --features custom-protocol
 $version = (Get-Content frontend\package.json | ConvertFrom-Json).version
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
   /DAppVersion=$version `

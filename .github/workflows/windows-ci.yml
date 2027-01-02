@@ -25,12 +25,14 @@ jobs:
       - name: Run tests
         run: cargo test --workspace --no-fail-fast
       - name: Build release executable (portable)
-        run: cargo build --release -p rustidrive
+        run: cargo build --release -p rustidrive --features custom-protocol
       - name: Verify WinFsp is delay-loaded (app must start without WinFsp)
         run: |
           python scripts/test_check_imports.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/check-imports.py target/release/rustidrive.exe winfsp-x64.dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/check-bundle.py target/release/rustidrive.exe frontend/dist/index.html
       - name: Install Inno Setup 6
         run: choco install innosetup -y --no-progress
       - name: Compile installer
