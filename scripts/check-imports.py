@@ -63,8 +63,9 @@ def main():
     if delay_rva:
         pos = offset(delay_rva)
         while True:
-            _, _, module, *_ = struct.unpack_from("<IIIIIIII", data, pos)
-            if module == 0:
+            # ImgDelayDescr: grAttrs, rvaDLLName, rvaHmod, rvaIAT, rvaINT, rvaBoundIAT, ...
+            _, name, _, _, _, bound, *_ = struct.unpack_from("<IIIIIIII", data, pos)
+            if name == 0 and bound == 0:
                 break
             delayed.append(cstring(module))
             pos += 32
