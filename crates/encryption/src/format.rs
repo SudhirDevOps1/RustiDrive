@@ -163,6 +163,12 @@ pub fn encrypt_bytes(master: &MasterKey, chunk_size: u32, plaintext: &[u8]) -> R
 /// Convenience: decrypts an entire small encrypted byte slice held in memory.
 pub fn decrypt_bytes(master: &MasterKey, ciphertext: &[u8]) -> Result<Vec<u8>, FormatError> {
     let header = Header::decode(ciphertext)?;
+    // The header is only authenticated through the chunk tags: never trust its length for an
+    // allocation. The plaintext can never exceed the ciphertext minus the fixed overhead.
+    let max_plain = (ciphertext.len() as u64).saturating_sub(HEADER_LEN as u64);
+    if header.plaintext_len > max_plain {
+        return Err(FormatError::Malformed("declared plaintext length exceeds the ciphertext".into()));
+    }
     let key = file_key(master, &header.file_id);
     let mut out = Vec::with_capacity(header.plaintext_len as usize);
     let mut off = HEADER_LEN;
@@ -231,5 +237,26 @@ mod tests {
         let master = MasterKey::generate();
         let (h, ct) = encrypt_bytes(&master, MIN_CHUNK, &vec![7u8; 200_000]).unwrap();
         assert_eq!(ct.len() as u64, h.ciphertext_len());
+    }
+}
+
+#[cfg(test)]
+mod hardening_tests {
+    use super::*;
+
+    #[test]
+    fn absurd_declared_length_is_rejected_without_allocating() {
+        let master = MasterKey::generate();
+        let (_, ct) = encrypt_bytes(&master, MIN_CHUNK, b"hello").unwrap();
+        let mut forged = ct.clone();
+        // plaintext_len is bytes 9..17 of the header (big endian).
+        forged[9..17].copy_from_slice(&u64::MAX.to_be_bytes());
+        assert!(decrypt_bytes(&master, &forged).is_err());
+        let mut empty = vec![0u8; HEADER_LEN];
+        empty[..4].copy_from_slice(MAGIC);
+        empty[4] = VERSION;
+        empty[5..9].copy_from_slice(&MIN_CHUNK.to_be_bytes());
+        empty[9..17].copy_from_slice(&(1u64 << 40).to_be_bytes());
+        assert!(decrypt_bytes(&master, &empty).is_err());
     }
 }

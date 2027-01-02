@@ -3,7 +3,8 @@
 // bridge and saves a screenshot of every page. Also reports page errors and console errors,
 // so it doubles as a UI smoke test.
 //
-//   node scripts/ui-preview/preview.mjs [--out docs/screenshots] [--light]
+//   node scripts/ui-preview/preview.mjs [--out dir] [--light] [--width 1024 --height 680 --prefix small]
+//                                     [--dist frontend/dist-debug]
 //
 // Requires: `npm ci --prefix frontend && npm run build --prefix frontend`, the `agent-browser`
 // CLI (`npm install -g agent-browser && agent-browser install`) and Node 20+.
@@ -33,9 +34,20 @@ const previewDir = join(root, "frontend/.preview");
 const args = process.argv.slice(2);
 const out = resolve(args.includes("--out") ? args[args.indexOf("--out") + 1] : join(root, "docs/screenshots"));
 const light = args.includes("--light");
+const fresh = args.includes("--fresh");
 const distDir = args.includes("--dist") ? resolve(args[args.indexOf("--dist") + 1]) : dist;
-const width = 1380;
-const height = 900;
+const width = args.includes("--width") ? Number(args[args.indexOf("--width") + 1]) : 1380;
+const height = args.includes("--height") ? Number(args[args.indexOf("--height") + 1]) : 900;
+const prefix = args.includes("--prefix") ? args[args.indexOf("--prefix") + 1] + "-" : "";
+
+const FRESH_PAGES = [
+  ["fresh-home", null],
+  ["setup-1-storage", "Settings", "Storage"],
+  ["setup-2-account", "Telegram account"],
+  ["setup-3-drive", "Virtual drive"],
+  ["setup-4-encryption", "Encryption"],
+  ["setup-5-startup", "General"],
+];
 
 const PAGES = [
   ["home", "Home"],
@@ -86,28 +98,47 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 let failed = false;
 try {
   await browser("set", "viewport", String(width), String(height));
-  await browser("open", url);
+  await browser("open", url + (fresh ? "?fresh" : ""));
   await browser("wait", "--load", "networkidle");
   await browser("wait", "1200");
   if (light) {
     await browser("eval", "document.documentElement.dataset.theme='light'");
     await browser("wait", "300");
   }
-  for (const [name, label] of PAGES) {
-    if (name !== "home") {
+  /** Clicks an interactive element whose accessible name is exactly `label` (via the snapshot refs). */
+  async function clickExact(label) {
+    const snap = await browser("snapshot", "-i");
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const line = snap.split("\n").find((l) => new RegExp(`^\\s*-+\\s*(button|link|textbox|tab|option) "${escaped}"`).test(l));
+    if (!line) {
+      const seen = snap.split("\n").filter((l) => l.includes(label)).slice(0, 4).join(" || ");
+      throw new Error(`no element named "${label}" (snapshot: ${seen || "no match"})`);
+    }
+    const ref = line.match(/\[ref=(\w+)\]/)?.[1];
+    if (!ref) throw new Error(`no ref for "${label}"`);
+    await browser("click", "@" + ref);
+  }
+
+  for (const [name, label, extra] of fresh ? FRESH_PAGES : PAGES) {
+    if (label) {
       try {
-        await browser("find", "text", label, "click");
-      } catch {
-        console.error(`! could not open page "${label}"`);
+        await clickExact(label);
+        await browser("wait", "500");
+        if (extra) {
+          await clickExact(extra);
+          await browser("wait", "500");
+        }
+        if (name === "photos") {
+          try {
+            await browser("find", "text", "Photos", "click");
+          } catch {
+            console.error("! could not open the Photos folder");
+          }
+        }
+      } catch (e) {
+        console.error(`! could not open page "${label}": ${e.message.slice(0, 300)}`);
         failed = true;
         continue;
-      }
-      if (name === "photos") {
-        try {
-          await browser("find", "text", "Photos", "click");
-        } catch {
-          console.error("! could not open the Photos folder");
-        }
       }
       await browser("wait", "700");
     }

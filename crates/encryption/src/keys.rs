@@ -125,6 +125,11 @@ pub fn derive_wrapping_key(password: &str, params: &KdfParams) -> Result<[u8; 32
     if params.algo != "argon2id" {
         return Err(VaultError::Malformed(format!("unknown kdf {}", params.algo)));
     }
+    // Parameters come from the vault file: a tampered file must not force a huge allocation
+    // or an endless derivation. The shipped values (64 MiB, t=3, p=1) sit far inside these bounds.
+    if params.m_cost_kib > 1_048_576 || params.t_cost > 16 || params.p_cost > 4 || params.m_cost_kib < 1024 || params.t_cost == 0 || params.p_cost == 0 {
+        return Err(VaultError::Malformed("argon2 parameters out of range".into()));
+    }
     let params = Params::new(params.m_cost_kib, params.t_cost, params.p_cost, Some(32))
         .map_err(|e| VaultError::Malformed(format!("argon2 params: {e}")))?;
     let argon = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);

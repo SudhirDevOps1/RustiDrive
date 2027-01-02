@@ -336,7 +336,7 @@ export function DrivePage() {
               }}
               placeholder="Search drive"
               aria-label="Search drive"
-              className="input-base pr-14"
+              className="input-base pr-14 pl-9"
             />
             <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
             <span className="pointer-events-none absolute top-1/2 right-2 flex -translate-y-1/2 gap-1">
@@ -412,8 +412,8 @@ export function DrivePage() {
           </div>
           {!searching && (
             <>
-              <Button icon={<FolderPlus size={16} />} onClick={() => void newFolder()}>
-                New folder
+              <Button icon={<FolderPlus size={16} />} title="New folder" onClick={() => void newFolder()}>
+                <span className="hidden xl:inline">New folder</span>
               </Button>
               <Button variant="primary" icon={<Upload size={16} />} onClick={() => void actions.upload(path, "files")}>
                 Upload

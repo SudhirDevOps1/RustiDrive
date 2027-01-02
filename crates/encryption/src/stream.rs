@@ -319,6 +319,9 @@ pub async fn decrypt_range<R: AsyncRead + AsyncSeek + Unpin + Send>(
         return Ok(Vec::new());
     }
     let len = len.min(header.plaintext_len - offset);
+    if len == 0 {
+        return Ok(Vec::new());
+    }
     let key = file_key(master, &header.file_id);
     let cs = header.chunk_size as u64;
     let first = (offset / cs) as u32;
@@ -378,6 +381,8 @@ mod tests {
         let got = decrypt_range(&mut r, &master, 199_990, 5_000).await.unwrap();
         assert_eq!(got, &data[199_990..]);
         let got = decrypt_range(&mut r, &master, 500_000, 10).await.unwrap();
+        assert!(got.is_empty());
+        let got = decrypt_range(&mut r, &master, 1_000, 0).await.unwrap();
         assert!(got.is_empty());
         assert_eq!(ct.len() as u64, h.ciphertext_len());
     }

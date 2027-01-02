@@ -207,6 +207,10 @@ async fn auto_sync(app: &tauri::AppHandle, repo: &Arc<dyn rustidrive_metadata_st
     if !auto || *s.provider_kind.read().expect("kind") == "local" {
         return;
     }
+    // A locked vault must not publish the index with plaintext names.
+    if s.vault.read().map(|v| v.is_some()).unwrap_or(false) && !s.is_unlocked() {
+        return;
+    }
     let last = s.last_sync.read().expect("sync").unwrap_or(0);
     if chrono::Utc::now().timestamp_millis() - last < interval as i64 * 1000 {
         return;

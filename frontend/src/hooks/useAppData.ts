@@ -38,6 +38,8 @@ export interface AppData {
   mount: MountStatus | null;
   reloadMount: () => Promise<unknown>;
   update: UpdateCheck | null;
+  /** Message of the last failed check, or null when the last check succeeded. */
+  updateError: string | null;
   checkingUpdate: boolean;
   checkUpdate: () => Promise<UpdateCheck | null>;
   offline: boolean;
@@ -70,14 +72,21 @@ export function useAppDataState(): AppData {
   const [offline, setOffline] = useState(() => typeof navigator === "undefined" ? false : !navigator.onLine);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
 
-  const checkUpdate = useCallback(async (): Promise<UpdateCheck | null> => {
+  /** Last automatic check failure, shown on the Updates settings page instead of a startup toast. */
+  const [updateError, setUpdateError] = useState<string | null>(null);
+
+  /** `silent` (automatic checks) never raises a toast: an offline machine must not look broken on launch. */
+  const checkUpdate = useCallback(async (silent = false): Promise<UpdateCheck | null> => {
     setCheckingUpdate(true);
     try {
       const result = await ipc.updateCheck();
       setUpdate(result);
+      setUpdateError(null);
       return result;
     } catch (e) {
-      toast("error", "Update check failed", errMsg(e));
+      const message = errMsg(e);
+      setUpdateError(message);
+      if (!silent) toast("error", "Update check failed", message);
       return null;
     } finally {
       setCheckingUpdate(false);
@@ -88,7 +97,7 @@ export function useAppDataState(): AppData {
   const checkUpdates = settings.data?.checkUpdates;
   const hasInfo = info.data !== null;
   useEffect(() => {
-    if (checkUpdates && hasInfo) void checkUpdate();
+    if (checkUpdates && hasInfo) void checkUpdate(true);
   }, [checkUpdates, hasInfo, checkUpdate]);
 
   const reloadSettings = settings.reload;
@@ -206,6 +215,7 @@ export function useAppDataState(): AppData {
     update,
     checkingUpdate,
     checkUpdate,
+    updateError,
     offline,
     qrUrl,
     feed,

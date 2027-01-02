@@ -63,9 +63,11 @@ export function VirtualDriveSection() {
         <Badge tone={health ? (health.winfspFound ? "success" : "neutral") : "neutral"} dot>
           {health?.winfspFound ? "WinFsp found" : "WinFsp not found"}
         </Badge>
-        <Badge tone={health ? (health.fuseAvailable ? "success" : "neutral") : "neutral"} dot>
-          {health?.fuseAvailable ? "FUSE available" : "FUSE not available"}
-        </Badge>
+        {!isWindows && (
+          <Badge tone={health ? (health.fuseAvailable ? "success" : "neutral") : "neutral"} dot>
+            {health?.fuseAvailable ? "FUSE available" : "FUSE not available"}
+          </Badge>
+        )}
       </div>
       {isWindows ? (
         <SettingRow title="Drive letter" description="A single letter from A to Z (C is reserved).">
@@ -109,7 +111,9 @@ export function EncryptionSection() {
   return (
     <>
       <VaultCard />
-      {vault?.created && <ToggleRow title="Protect file and folder names" description="Encrypt names in the index so they are unreadable without the vault." checked={s.protectNames} onChange={(v) => e.update({ protectNames: v })} />}
+      {vault?.created && (
+        <ToggleRow title="Protect file and folder names" description="Planned for a later build: name encryption is not active yet, names stay in the local index." checked={false} onChange={() => undefined} disabled />
+      )}
       <ToggleRow title="Encrypted cache" description="Encrypt files stored in the local cache." checked={s.encryptedCache} onChange={(v) => e.update({ encryptedCache: v })} />
       <SettingRow title="Lock on sleep" description="Timer-based: the vault re-locks after the chosen idle period because system sleep cannot be detected reliably.">
         <Select value={String(s.autoLockSecs ?? "null")} onChange={(ev) => e.update({ autoLockSecs: ev.target.value === "null" ? null : Number(ev.target.value) })}>
@@ -120,7 +124,7 @@ export function EncryptionSection() {
           ))}
         </Select>
       </SettingRow>
-      <ToggleRow title="Also lock when the system sleeps" description="Best effort; depends on the platform reporting sleep events." checked={s.lockOnSleep} onChange={(v) => e.update({ lockOnSleep: v })} />
+      <ToggleRow title="Also lock when the system sleeps" description="Planned for a later build; use the idle timer above for now." checked={false} onChange={() => undefined} disabled />
     </>
   );
 }
@@ -299,8 +303,8 @@ export function PrivacySection() {
           ))}
         </Select>
       </SettingRow>
-      <ToggleRow title="Lock on sleep" description="Timer-based lock instead of sleep detection." checked={s.lockOnSleep} onChange={(v) => e.update({ lockOnSleep: v })} />
-      <ToggleRow title="Protect names" description="Encrypt file and folder names." checked={s.protectNames} onChange={(v) => e.update({ protectNames: v })} />
+      <ToggleRow title="Lock when the system sleeps" description="Not available in this build yet." checked={false} onChange={() => undefined} disabled />
+      <ToggleRow title="Protect names" description="Not available in this build yet." checked={false} onChange={() => undefined} disabled />
     </>
   );
 }
@@ -313,7 +317,18 @@ export function UpdatesSection() {
     <>
       <ValueRow title="Current version" value={d.info ? `v${d.info.version}` : "—"} />
       <ToggleRow title="Check for updates" description="Look for a newer release when RustiDrive starts." checked={s.checkUpdates} onChange={(v) => e.update({ checkUpdates: v })} />
-      <SettingRow title="Check now" description={d.update ? (d.update.update ? `Version ${d.update.update.version} is available.` : "You are on the latest release.") : "Contact GitHub for the latest release."}>
+      <SettingRow
+        title="Check now"
+        description={
+          d.updateError
+            ? `The last check failed: ${d.updateError}`
+            : d.update
+              ? d.update.update
+                ? `Version ${d.update.update.version} is available.`
+                : "You are on the latest release."
+              : "Contact GitHub for the latest release."
+        }
+      >
         <Button loading={d.checkingUpdate} onClick={() => void d.checkUpdate()}>
           Check for updates
         </Button>

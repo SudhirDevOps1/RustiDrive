@@ -27,7 +27,7 @@ pub const PART_LIMIT_STANDARD_MIB: u64 = 2000;
 /// Default split size. `1900 MiB = 3904 × 512 KiB` parts, under Telegram's 4000-part ceiling.
 pub const DEFAULT_PART_MIB: u64 = 1900;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AppSettings {
     // General
@@ -225,5 +225,20 @@ mod tests {
     fn unknown_fields_are_tolerated() {
         let s: AppSettings = serde_json::from_str(r#"{"theme":"light","future_field":1}"#).unwrap();
         assert_eq!(s.theme, Theme::Light);
+    }
+}
+
+impl std::fmt::Debug for AppSettings {
+    /// `api_hash` is a secret: it is never printed, even in debug logs.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("AppSettings");
+        for (k, v) in serde_json::to_value(self).map(|v| v.as_object().cloned().unwrap_or_default()).unwrap_or_default() {
+            if k == "apiHash" {
+                d.field(&k, &self.api_hash.as_ref().map(|_| "[REDACTED]"));
+            } else {
+                d.field(&k, &v);
+            }
+        }
+        d.finish()
     }
 }

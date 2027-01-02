@@ -134,6 +134,31 @@
     account_qr_stop: () => null,
   };
 
+  // `?fresh` renders the first-run state: no Telegram account, no vault, local-only storage.
+  if (location.search.includes("fresh")) {
+    Object.assign(data, {
+      account_status: { state: "logged_out", phone: null, user: null, apiId: null, provider: "local", channelTitle: "", premium: false },
+      vault_status: { created: false, unlocked: false, keyId: null, protectNames: false, autoLockSecs: null },
+      storage_overview: { usedBytes: 0, fileCount: 0, folderCount: 0, provider: "local", partLimitBytes: 0, premium: false, note: "Local folder (size limited only by free disk space). Sign in to Telegram to use your channel as cloud storage." },
+      sync_status: { lastSync: null, inProgress: false, pendingChanges: 0, devices: [{ id: "desktop-7f3a", name: "DESKTOP-7F3A", os: "Windows", createdAt: now - 60000, lastSeen: now, removed: false, sessionHint: "RustiDrive" }], revision: null, provider: "local" },
+      mount_status: { mounted: false, mountPoint: "T:\\", backend: "winfsp", error: "Drive not mounted" },
+      mount_health: { winfspFound: true, fuseAvailable: false, detail: "WinFsp detected" },
+      transfers_list: () => [],
+      transfers_speed_history: () => [],
+      drive_recent: () => [],
+      drive_favorites: () => [],
+      drive_offline: () => [],
+      drive_list: () => [],
+      app_info: { version: "1.0.0", os: "Windows 11 (26100)", arch: "x86_64", provider: "local", deviceId: "desktop-7f3a" },
+      update_check: { currentVersion: "1.0.0", update: null },
+    });
+    settings.apiId = null;
+    settings.protectNames = false;
+    settings.encryptedCache = false;
+    settings.autoLockSecs = null;
+    data.cache_stats = { usedBytes: 0, maxBytes: 2 * 1024 ** 3, entries: 0, pinnedBytes: 0, dirtyBytes: 0, encrypted: false };
+  }
+
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },

@@ -82,7 +82,7 @@ export function HomePage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {/* Storage */}
         <Card className="p-5 xl:col-span-1">
           <SectionLabel className="mb-3">Storage</SectionLabel>

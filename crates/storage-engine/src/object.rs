@@ -249,6 +249,10 @@ impl ObjectStore {
             }
             Ok(())
         });
+        if manifest.encrypted && key.is_none() {
+            // Never hand out ciphertext as if it were the file's contents.
+            return Err(RustDriveError::VaultLocked);
+        }
         let result = match key {
             Some(k) => {
                 let mut reader = DecryptingReader::new(rx, k);

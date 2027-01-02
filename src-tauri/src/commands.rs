@@ -350,6 +350,9 @@ pub async fn drive_mkdir(s: State<'_, AppState>, path: String) -> CmdResult<Node
 
 #[tauri::command]
 pub async fn drive_rename(s: State<'_, AppState>, path: String, new_name: String) -> CmdResult<()> {
+    if !rustidrive_metadata_store::is_valid_name(&new_name) {
+        return Err("invalid name: reserved characters, reserved device names or trailing dots are not allowed".into());
+    }
     let n = resolve(&s, &path).await?;
     s.repo.move_node(n.id, n.parent_id.unwrap_or(1), &new_name, &s.device.id).await.map_err(err)?;
     s.repo.record_change(n.id, "rename").await.map_err(err)
@@ -500,6 +503,7 @@ pub async fn drive_duplicates(s: State<'_, AppState>) -> CmdResult<Vec<Vec<NodeD
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct StorageOverview {
     used_bytes: u64,
     file_count: u64,
@@ -648,12 +652,28 @@ fn build_sync(s: &AppState) -> Result<Arc<rustidrive_sync_engine::SyncEngine>> {
     Ok(Arc::new(rustidrive_sync_engine::SyncEngine::new(repo, s.store.read().expect("store").clone(), crate::state::key_source(&s.key), device_record(&s.device))))
 }
 
+/// True when a vault was created and is currently locked.
+fn vault_exists_and_locked(s: &AppState) -> bool {
+    s.vault.read().map(|v| v.is_some()).unwrap_or(false) && !s.is_unlocked()
+}
+
+/// Sync publishes the file index to the channel. With a vault that is locked, the index would
+/// go out as plaintext names, so sync waits for an unlock instead. Without a vault there is
+/// nothing to protect and sync proceeds.
+fn require_unlocked_vault(s: &AppState) -> CmdResult<()> {
+    if vault_exists_and_locked(s) {
+        return Err("vault_locked: unlock the vault before syncing".into());
+    }
+    Ok(())
+}
+
 fn device_record(d: &rustidrive_app_core::device::Device) -> rustidrive_metadata_store::Device {
     rustidrive_metadata_store::Device { id: d.id.clone(), name: d.name.clone(), os: rustidrive_app_core::device::os_name(), created_at: 0, last_seen: chrono::Utc::now().timestamp_millis(), removed: false, session_hint: "RustiDrive".into() }
 }
 
 #[tauri::command]
 pub async fn sync_now(s: State<'_, AppState>, app: tauri::AppHandle) -> CmdResult<rustidrive_sync_engine::SyncReport> {
+    require_unlocked_vault(&s)?;
     let engine = build_sync(&s).map_err(err)?;
     let report = engine.run().await.map_err(err)?;
     *s.last_sync.write().expect("sync") = Some(report.finished_at);
@@ -783,6 +803,7 @@ pub async fn diag_report(s: State<'_, AppState>) -> CmdResult<String> {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AppInfo {
     version: String,
     os: String,
@@ -842,6 +863,7 @@ pub async fn update_install(s: State<'_, AppState>, app: tauri::AppHandle) -> Cm
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MountHealth {
     winfsp_found: bool,
     fuse_available: bool,
@@ -865,6 +887,9 @@ pub async fn mount_health() -> CmdResult<MountHealth> {
 /// Thumbnail for a cached image (safe preview). Only images are rendered.
 #[tauri::command]
 pub async fn preview_thumbnail(s: State<'_, AppState>, path: String) -> CmdResult<Option<String>> {
+    if vault_exists_and_locked(&s) {
+        return Ok(None);
+    }
     let n = resolve(&s, &path).await?;
     if !rustidrive_thumbnail_engine::is_previewable(&n.name) || n.size > 32 * 1024 * 1024 {
         return Ok(None);
@@ -875,4 +900,41 @@ pub async fn preview_thumbnail(s: State<'_, AppState>, path: String) -> CmdResul
     let thumb = rustidrive_thumbnail_engine::make_thumbnail(&data, 256).map_err(err)?;
     use base64::Engine;
     Ok(Some(format!("data:image/jpeg;base64,{}", base64::engine::general_purpose::STANDARD.encode(thumb))))
+}
+
+#[cfg(test)]
+mod dto_tests {
+    //! The UI reads these documents by their camelCase keys (frontend/src/lib/types.ts). A struct
+    //! without `rename_all` serialises snake_case and the UI silently shows "undefined".
+    use super::*;
+
+    fn keys<T: serde::Serialize>(v: &T) -> Vec<String> {
+        let obj = serde_json::to_value(v).unwrap();
+        obj.as_object().unwrap().keys().cloned().collect()
+    }
+
+    #[test]
+    fn storage_overview_uses_camel_case() {
+        let v = StorageOverview { used_bytes: 1, file_count: 2, folder_count: 3, provider: "local", part_limit_bytes: 4, premium: false, note: String::new() };
+        assert_eq!(keys(&v), ["usedBytes", "fileCount", "folderCount", "provider", "partLimitBytes", "premium", "note"]);
+    }
+
+    #[test]
+    fn mount_health_and_app_info_use_camel_case() {
+        let h = MountHealth { winfsp_found: true, fuse_available: false, detail: String::new() };
+        assert_eq!(keys(&h), ["winfspFound", "fuseAvailable", "detail"]);
+        let i = AppInfo { version: "1".into(), os: "windows".into(), arch: "x86_64".into(), provider: "local", device_id: "d".into() };
+        assert_eq!(keys(&i), ["version", "os", "arch", "provider", "deviceId"]);
+    }
+
+    #[test]
+    fn no_dto_key_is_snake_case() {
+        for k in keys(&StorageOverview { used_bytes: 0, file_count: 0, folder_count: 0, provider: "x", part_limit_bytes: 0, premium: false, note: String::new() })
+            .into_iter()
+            .chain(keys(&VaultStatus { created: false, unlocked: false, key_id: None, protect_names: false, auto_lock_secs: None }))
+            .chain(keys(&SyncStatus { last_sync: None, in_progress: false, pending_changes: 0, devices: vec![], revision: None, provider: "x" }))
+        {
+            assert!(!k.contains('_'), "snake_case key {k} leaked to the UI");
+        }
+    }
 }

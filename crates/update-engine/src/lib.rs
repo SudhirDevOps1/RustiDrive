@@ -113,6 +113,10 @@ pub async fn check_latest(owner: &str, repo: &str) -> Result<UpdateCheck> {
     let url = format!("{API_BASE}/repos/{owner}/{repo}/releases/latest");
     let client = http_client()?;
     let resp = client.get(&url).header("Accept", "application/vnd.github+json").send().await.map_err(|e| RustDriveError::Network(e.to_string()))?;
+    // 404: no non-prerelease release published yet. That is "no update", not an error.
+    if resp.status().as_u16() == 404 {
+        return Ok(UpdateCheck { current_version: version::VERSION.to_string(), update: None });
+    }
     if !resp.status().is_success() {
         return Err(RustDriveError::Network(format!("GitHub returned HTTP {}", resp.status())));
     }
