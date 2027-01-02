@@ -130,7 +130,8 @@ Runs on every push to `main` and every pull request:
 
 ## Reproducibility
 
-- `Cargo.lock` is committed, so Rust dependencies are pinned.
+- `Cargo.lock` is not committed; CI resolves `major.minor` requirements on
+  every run, so patch versions of dependencies can move between builds.
 - `frontend/package-lock.json` must be committed and CI uses `npm ci`, so
   the frontend tree is pinned too.
 - rusqlite is built with the `bundled` feature, so the SQLite version comes

@@ -3,7 +3,7 @@
 ## Requirements
 
 - Windows 10 or 11, 64-bit.
-- [WinFsp](https://winfsp.dev/) for the virtual drive (`T:` by default). The
+- [WinFsp](https://winfsp.dev/) for the virtual drive (`T:` by default). It is optional: RustiDrive starts and the file manager works without it, and the drive letter needs it. The
   file manager, transfers and sync work without it; only the drive letter
   needs it.
 - A Telegram account and your own `api_id` / `api_hash`

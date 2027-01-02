@@ -65,6 +65,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; The app runs without WinFsp, but the drive letter needs it. Offer the official download page once.
+Filename: "https://winfsp.dev/rel/"; Description: "Open the WinFsp download page (needed for the T: drive)"; Flags: nowait postinstall shellexec skipifsilent; Check: NotWinFspInstalled
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM {#AppExeName}"; Flags: runhidden; RunOnceId: "KillRustiDrive"
@@ -80,6 +82,21 @@ begin
   Sleep(400);
   if Verbose then
     Log(Format('taskkill exit code %d', [ResultCode]));
+end;
+
+function WinFspInstalled(): Boolean;
+var
+  Dir: String;
+begin
+  Result := False;
+  if RegQueryStringValue(HKLM, 'SOFTWARE\WOW6432Node\WinFsp', 'InstallDir', Dir) or
+     RegQueryStringValue(HKLM, 'SOFTWARE\WinFsp', 'InstallDir', Dir) then
+    Result := FileExists(AddBackslash(Dir) + 'bin\winfsp-x64.dll');
+end;
+
+function NotWinFspInstalled(): Boolean;
+begin
+  Result := not WinFspInstalled();
 end;
 
 function InitializeSetup(): Boolean;

@@ -286,19 +286,75 @@ impl WinMount {
     }
 }
 
-/// True when the WinFsp runtime is installed (delay-loaded DLL present in system paths).
+pub const WINFSP_MISSING: &str = "WinFsp is not installed. Install it from https://winfsp.dev/rel/ and try again; the file manager works without it, only the drive letter needs it.";
+
+fn winfsp_dll_name() -> &'static str {
+    if cfg!(target_arch = "aarch64") {
+        "winfsp-a64.dll"
+    } else {
+        "winfsp-x64.dll"
+    }
+}
+
+/// Installs the WinFsp runtime into `out` from `HKLM\\<subkey>` (`InstallDir`).
+fn install_dir(subkey: &str, out: &mut Vec<std::path::PathBuf>) {
+    use windows::core::{PCWSTR, w};
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+    let mut buf = [0u16; 260];
+    let mut size = (buf.len() * 2) as u32;
+    let subkey: Vec<u16> = subkey.encode_utf16().chain(Some(0)).collect();
+    let status = unsafe {
+        RegGetValueW(HKEY_LOCAL_MACHINE, PCWSTR(subkey.as_ptr()), w!("InstallDir"), RRF_RT_REG_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut size))
+    };
+    if status.is_ok() {
+        let len = (size as usize / 2).saturating_sub(1);
+        if let Ok(s) = String::from_utf16(&buf[..len.min(buf.len())]) {
+            out.push(std::path::PathBuf::from(s).join("bin").join(winfsp_dll_name()));
+        }
+    }
+}
+
+/// Where the WinFsp runtime lives, or `None` when it is not installed. Checked without
+/// loading anything: next to the executable, `System32`, the default install folders and the
+/// `InstallDir` registry value written by the WinFsp installer.
+pub fn winfsp_dll_path() -> Option<std::path::PathBuf> {
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            candidates.push(dir.join(winfsp_dll_name()));
+        }
+    }
+    if let Some(root) = std::env::var_os("SystemRoot") {
+        candidates.push(std::path::PathBuf::from(root).join("System32").join(winfsp_dll_name()));
+    }
+    for var in ["ProgramFiles", "ProgramFiles(x86)"] {
+        if let Some(base) = std::env::var_os(var) {
+            candidates.push(std::path::PathBuf::from(base).join("WinFsp").join("bin").join(winfsp_dll_name()));
+        }
+    }
+    install_dir("SOFTWARE\\WOW6432Node\\WinFsp", &mut candidates);
+    install_dir("SOFTWARE\\WinFsp", &mut candidates);
+    candidates.into_iter().find(|p| p.is_file())
+}
+
+/// True when the WinFsp runtime is installed.
 pub fn winfsp_installed() -> bool {
-    let mut path = std::env::var_os("SystemRoot").map(std::path::PathBuf::from).unwrap_or_else(|| std::path::PathBuf::from("C:\\Windows"));
-    path.push("System32");
-    path.push("winfsp-x64.dll");
-    path.exists()
+    winfsp_dll_path().is_some()
+}
+
+/// Loads the WinFsp runtime by its full path before the first delayed call into it. The DLL
+/// is delay-linked, so without this the first WinFsp function used would abort the process.
+fn load_winfsp() -> Result<()> {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::LibraryLoader::LoadLibraryW;
+    let path = winfsp_dll_path().ok_or_else(|| RustDriveError::Mount(WINFSP_MISSING.into()))?;
+    let wide: Vec<u16> = std::ffi::OsStr::new(&path).encode_wide().chain(Some(0)).collect();
+    unsafe { LoadLibraryW(PCWSTR(wide.as_ptr())) }.map(|_| ()).map_err(|e| RustDriveError::Mount(format!("WinFsp is installed but could not be loaded: {e}")))
 }
 
 /// Mounts `letter:` (e.g. "T"). Fails clearly when WinFsp is missing or the mount is refused.
 pub fn mount(backend: SharedBackend, letter: &str) -> Result<MountedFs> {
-    if !winfsp_installed() {
-        return Err(RustDriveError::Mount("WinFsp is not installed. Install it from https://winfsp.dev/rel/ (or run the RustiDrive installer's repair option) and try again.".into()));
-    }
+    load_winfsp()?;
     let mut params = VolumeParams::default();
     params.prefix("RustiDrive").filesystem_name("RustiDrive").sector_size(4096).file_info_timeout(1000).case_sensitive_search(false).volume_serial_number(0x5255_5354);
     let mut host = FileSystemHost::new(params, WinFs::new(Arc::clone(&backend))).map_err(|e| RustDriveError::Mount(format!("WinFsp could not start: {e}")))?;
@@ -306,11 +362,6 @@ pub fn mount(backend: SharedBackend, letter: &str) -> Result<MountedFs> {
     host.mount(mount_point.as_str()).map_err(|e| RustDriveError::Mount(format!("could not mount {mount_point}: {e}")))?;
     winfsp::host::FileSystemHost::<WinFs, winfsp::host::FineGuard>::start(&mut host).map_err(|e| RustDriveError::Mount(format!("WinFsp dispatcher failed: {e}")))?;
     Ok(MountedFs { win: Some(Mutex::new(WinMount { host: Some(host) })), status: MountStatus { mounted: true, mount_point: format!("{mount_point}\\"), backend: "winfsp".into(), error: None } })
-}
-
-#[allow(dead_code)]
-fn _unused(_: &OsStr) -> bool {
-    OsStr::new("x").encode_wide().count() > 0
 }
 
 #[cfg(test)]

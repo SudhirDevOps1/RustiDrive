@@ -8,6 +8,7 @@ report after reviewing it; see [PRIVACY.md](PRIVACY.md) for what it contains.
 
 | Symptom | Cause | Fix |
 |---|---|---|
+| On start, Windows says "The code execution cannot proceed because winfsp-x64.dll was not found" | A build older than v1.0.0-rc2 linked WinFsp as a hard dependency | Update to v1.0.0-rc2 or newer; optionally install WinFsp from <https://winfsp.dev/rel/> for the `T:` drive |
 | Mount fails with "WinFsp is not installed" (Windows) | The user-mode filesystem driver is missing | Install WinFsp from <https://winfsp.dev>, restart RustiDrive |
 | Mount fails with "drive letter in use" (Windows) | Another drive already uses the configured letter | Settings, choose a different drive letter, mount again |
 | The drive shows old or missing files | The local index has not synced | Click **Sync now**; check that the account is signed in and the network is up |

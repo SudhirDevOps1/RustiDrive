@@ -853,7 +853,7 @@ pub async fn mount_health() -> CmdResult<MountHealth> {
     #[cfg(windows)]
     {
         let found = rustidrive_filesystem::winfs::winfsp_installed();
-        return Ok(MountHealth { winfsp_found: found, fuse_available: false, detail: if found { "WinFsp detected".into() } else { "WinFsp is not installed. Install it from https://winfsp.dev/rel/ then restart RustiDrive.".into() } });
+        return Ok(MountHealth { winfsp_found: found, fuse_available: false, detail: if found { "WinFsp detected".into() } else { "WinFsp is not installed. Install it from https://winfsp.dev/rel/; no restart is needed, just mount again.".into() } });
     }
     #[cfg(not(windows))]
     {
