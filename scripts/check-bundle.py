@@ -3,11 +3,10 @@
 
 Usage: python scripts/check-bundle.py <exe> <frontend-dist-index.html>
 
-Tauri embeds `build.devUrl` when the `custom-protocol` feature is off, so a release built
-without it opens `http://localhost:1420` and shows "localhost refused to connect". The check
-fails when the dev URL is present in the binary or when no bundled HTML document is found.
+A release built without the `custom-protocol` feature embeds no frontend and opens
+`http://localhost:1420` instead, which shows "localhost refused to connect". The check fails
+when an asset referenced by the built index.html is not embedded in the binary.
 """
-import os
 import re
 import sys
 
@@ -18,21 +17,21 @@ def main():
     exe, index = sys.argv[1], sys.argv[2]
     data = open(exe, "rb").read()
     problems = []
-    for needle in (b"localhost:1420", b"127.0.0.1:1420"):
-        if needle in data:
-            problems.append(f"{needle.decode()} found in {exe} (build with --features custom-protocol)")
     html = open(index, encoding="utf-8").read()
-    ids = re.findall(r'id="([^"]+)"', html)
-    scripts = re.findall(r'src="([^"]+)"', html)
-    markers = [m for m in ids + scripts if m]
-    # Assets are embedded (optionally compressed); the index document is stored as-is.
-    if not any(m.encode() in data or "<html" in data for m in markers):
-        problems.append(f"no bundled index document marker from {index} found in {exe}")
+    # Tauri embeds the whole config (including build.devUrl) in every build, so the dev URL
+    # string alone proves nothing. What differs: a production build embeds the frontend files
+    # and keeps their paths as asset keys; a dev build embeds no assets at all.
+    assets = re.findall(r'(?:src|href)="(/?assets/[^"]+)"', html)
+    if not assets:
+        problems.append(f"{index} references no bundled assets; unexpected build output")
+    for name in assets:
+        if name.lstrip("/").encode() not in data:
+            problems.append(f"frontend asset {name} is not embedded in {exe} (build with --features custom-protocol)")
     for p in problems:
         print("error: " + p)
     if problems:
         return 1
-    print(f"{exe}: frontend bundle present, no dev-server URL")
+    print(f"{exe}: {len(assets)} frontend assets embedded")
     return 0
 
 
