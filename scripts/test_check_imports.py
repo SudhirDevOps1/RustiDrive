@@ -54,7 +54,7 @@ def main() -> int:
             with open(p, "wb") as f:
                 f.write(build(delay))
             code, last = run(p)
-            ok = code == expected and ("winfsp-x64.dll" in last) == delay
+            ok = code == expected and ("delay-loaded: ['winfsp-x64.dll']" in last) == delay
             bad += not ok
             print(f"delay={delay}: exit {code} (expected {expected}) -> {last} {'OK' if ok else 'FAIL'}")
     return 1 if bad else 0
