@@ -94,3 +94,23 @@ vulnerability") on the project repository. Do not open a public issue.
   repository's own `releases/download/` URL prefix over HTTPS.
 - Keep `Cargo.lock` committed and update dependencies in dedicated pull
   requests so they are easy to review and revert.
+
+## Known gaps in this build
+
+These were found in the code review of 2027-01-02 and are open on purpose (tracked in the
+roadmap). None of them weakens the encryption of uploaded files.
+
+- **Installer authenticity.** The installer is not code-signed. The updater only accepts
+  downloads from this repository's own `releases/download/` URLs over HTTPS and checks the PE
+  header and size, but it cannot verify a publisher signature. Treat a SmartScreen warning as
+  expected until signing is in place.
+- **Name encryption is not active.** Files are encrypted before upload; file and folder names
+  in the local index and in the sync index are not. The corresponding setting is disabled.
+- **Session file on removable drives.** The Telegram session file is protected by your Windows
+  user profile's permissions. If you point `RUSTIDRIVE_HOME` at a shared or removable folder,
+  the folder's own permissions apply to that file as well.
+- **Plaintext copies while editing.** Files opened for editing through the drive letter are
+  staged as plaintext in the cache folder until they are uploaded and the handle is closed.
+- **Resumed uploads.** If a local file changes while an interrupted upload is being resumed,
+  the resume does not detect it. Re-upload the file after changing it.
+

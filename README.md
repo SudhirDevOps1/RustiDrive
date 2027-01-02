@@ -120,7 +120,8 @@ choose **More info, Run anyway**. Verify the download against the size shown on 
    manager works without it; the drive letter needs it.
 6. **Optional: create a vault** under **Settings, Encryption** to encrypt files before upload.
 
-Step-by-step guides with screenshots of the settings: [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md),
+**New here? Follow the [illustrated setup guide](docs/SETUP_GUIDE.md)**, which walks through the
+same steps with a screenshot of every screen. Reference material: [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md),
 [docs/TELEGRAM_SETUP.md](docs/TELEGRAM_SETUP.md).
 
 ## How it works
@@ -165,6 +166,7 @@ Full description: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | Document | Contents |
 |---|---|
+| [Setup guide](docs/SETUP_GUIDE.md) | Illustrated first-run walkthrough |
 | [Windows setup](docs/WINDOWS_SETUP.md) | Install, sign in, mount the drive, troubleshoot |
 | [Telegram setup and limits](docs/TELEGRAM_SETUP.md) | `api_id` / `api_hash`, login methods, real per-file limits |
 | [Architecture](docs/ARCHITECTURE.md) | Crates, data flow, design decisions and trade-offs |

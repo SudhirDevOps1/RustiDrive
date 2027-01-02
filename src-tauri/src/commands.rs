@@ -910,21 +910,23 @@ mod dto_tests {
 
     fn keys<T: serde::Serialize>(v: &T) -> Vec<String> {
         let obj = serde_json::to_value(v).unwrap();
-        obj.as_object().unwrap().keys().cloned().collect()
+        let mut k: Vec<String> = obj.as_object().unwrap().keys().cloned().collect();
+        k.sort();
+        k
     }
 
     #[test]
     fn storage_overview_uses_camel_case() {
         let v = StorageOverview { used_bytes: 1, file_count: 2, folder_count: 3, provider: "local", part_limit_bytes: 4, premium: false, note: String::new() };
-        assert_eq!(keys(&v), ["usedBytes", "fileCount", "folderCount", "provider", "partLimitBytes", "premium", "note"]);
+        assert_eq!(keys(&v), ["fileCount", "folderCount", "note", "partLimitBytes", "premium", "provider", "usedBytes"]);
     }
 
     #[test]
     fn mount_health_and_app_info_use_camel_case() {
         let h = MountHealth { winfsp_found: true, fuse_available: false, detail: String::new() };
-        assert_eq!(keys(&h), ["winfspFound", "fuseAvailable", "detail"]);
+        assert_eq!(keys(&h), ["detail", "fuseAvailable", "winfspFound"]);
         let i = AppInfo { version: "1".into(), os: "windows".into(), arch: "x86_64".into(), provider: "local", device_id: "d".into() };
-        assert_eq!(keys(&i), ["version", "os", "arch", "provider", "deviceId"]);
+        assert_eq!(keys(&i), ["arch", "deviceId", "os", "provider", "version"]);
     }
 
     #[test]
