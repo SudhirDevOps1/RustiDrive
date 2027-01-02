@@ -67,7 +67,7 @@ def main():
             _, name, _, _, _, bound, *_ = struct.unpack_from("<IIIIIIII", data, pos)
             if name == 0 and bound == 0:
                 break
-            delayed.append(cstring(module))
+            delayed.append(cstring(name))
             pos += 32
 
     hard = [d for d in imports if d.lower() in forbidden]
